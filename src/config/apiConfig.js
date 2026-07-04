@@ -11,7 +11,7 @@ const config = {
     DEBUG: true
   },
   production: {
-    API_BASE_URL: 'http://capstonic.runasp.net/api', // Replace with your production URL
+    API_BASE_URL: 'https://capstonic.runasp.net/api', // Replace with your production URL
     API_TIMEOUT: 20000,
     DEBUG: false
   }
