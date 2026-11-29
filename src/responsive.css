@@ -1,0 +1,879 @@
+/* Shared responsive layer, loaded after feature styles. */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+img,
+svg,
+canvas,
+video {
+  max-width: 100%;
+}
+
+.dashboard > * {
+  min-width: 0;
+}
+
+.mobile-week-summary {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .admin-tasks-weeks-grid,
+  .weeks-grid,
+  .my-tasks-grid,
+  .urp-reports-list,
+  .teams-progress-grid,
+  .students-grid,
+  .assignments-grid,
+  .teams-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  }
+
+  .task-details-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  html,
+  body,
+  #root,
+  .App,
+  .dashboard {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .dashboard {
+    display: block;
+    margin-left: 0;
+  }
+
+  .hamburger-menu {
+    top: 14px;
+    left: 14px;
+    width: 44px;
+    height: 44px;
+    padding: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sidebar {
+    width: min(86vw, 320px);
+    min-width: 0;
+    max-width: 320px;
+    padding-top: max(18px, env(safe-area-inset-top));
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+
+  .sidebar-overlay {
+    backdrop-filter: blur(2px);
+  }
+
+  .sidebar-nav {
+    padding-inline: 14px;
+  }
+
+  .sidebar .nav-item {
+    min-height: 46px;
+    padding: 11px 14px;
+  }
+
+  .main-content,
+  .reports-page,
+  .task-details-page,
+  .admin-tasks-page,
+  .super-admin-page,
+  .staff-admin-page,
+  .teams-progress-container,
+  .my-tasks-page,
+  .urp-page,
+  .board-dashboard-page,
+  .team-submissions-page,
+  .team-reports-page {
+    width: 100%;
+    min-width: 0;
+    padding: 72px 14px 24px !important;
+  }
+
+  .my-project-page,
+  .team-profile,
+  .view-tasks,
+  .phases-page {
+    width: 100%;
+    min-width: 0;
+    padding-top: 64px;
+  }
+
+  .admin-tasks-header,
+  .view-tasks-header-content,
+  .task-details-title-section,
+  .task-title-section,
+  .reports-header,
+  .phases-page-header,
+  .head,
+  .grid-header,
+  .tr-heading,
+  .tr-export-bar,
+  .section-headerr,
+  .modal-header,
+  .form-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .admin-tasks-title,
+  .view-tasks-title,
+  .reports-title,
+  .phases-page-title,
+  .page-title,
+  .urp-title,
+  .super-admin-header h1,
+  .board-dashboard-page h1 {
+    font-size: clamp(1.5rem, 7vw, 2rem) !important;
+    line-height: 1.2;
+  }
+
+  .admin-tasks-header-buttons,
+  .action-buttons,
+  .form-actions,
+  .modal-actions,
+  .report-actions,
+  .task-actions,
+  .tr-image-toolbar {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .admin-tasks-header-buttons > *,
+  .form-actions > button,
+  .modal-actions > button,
+  .task-actions > button {
+    flex: 1 1 150px;
+  }
+
+  .filters,
+  .filter-container,
+  .filter-section,
+  .urp-filters,
+  .nav-tabs,
+  .action-bar,
+  .select-all-controls,
+  .admin-tasks-grade-filter,
+  .admin-tasks-header-buttons {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search-container,
+  .search-box,
+  .urp-search,
+  .urp-input,
+  .urp-filter-group,
+  .urp-select,
+  .grade-filter,
+  .class-filter,
+  .admin-tasks-grade-filter,
+  .admin-tasks-grade-select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    font-size: 16px !important;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  .admin-tasks-weeks-grid,
+  .weeks-grid,
+  .my-tasks-grid,
+  .urp-reports-list,
+  .phases-grid,
+  .teams-progress-grid,
+  .students-grid,
+  .assignments-grid,
+  .teams-grid,
+  .classes-grid,
+  .project-grid,
+  .profile-grid,
+  .bottom-section,
+  .stats-grid,
+  .dashboard-grid,
+  .tr-layout,
+  .tr-metrics {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px;
+  }
+
+  .step4-assign-leaders [style*="grid-template-columns"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .profile-grid,
+  .my-project-page,
+  .profile-hero {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .main-project {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .project-row,
+  .name-row,
+  .list-item,
+  .report-content,
+  .report-header-info,
+  .admin-tasks-week-task-meta,
+  .week-task-meta,
+  .task-meta {
+    flex-wrap: wrap;
+  }
+
+  .project-row {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .project-row .label {
+    min-width: 0;
+  }
+
+  .phases-section {
+    padding: 14px;
+  }
+
+  .phase-header,
+  .phase-footer {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .phase-title {
+    min-width: 0;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .progress-container {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .progress-text {
+    white-space: normal;
+  }
+
+  .admin-tasks-calendar-header,
+  .phases-weeks-header {
+    padding: 16px;
+    margin-bottom: 16px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .admin-tasks-week-task-content,
+  .week-task-content {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .admin-tasks-week-task-actions,
+  .week-task-action {
+    width: 100%;
+  }
+
+  .admin-tasks-week-task-actions > button {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  .admin-tasks-week-task-header,
+  .week-task-header,
+  .week-title {
+    flex-wrap: wrap;
+  }
+
+  .super-admin-content,
+  .step-page,
+  .step1-assignment-section,
+  .step2-assignment-section,
+  .step3-create-section,
+  .step4-assignment-section,
+  .step5-add-member-section,
+  .step6-system-section {
+    width: 100%;
+    min-width: 0;
+    padding: 16px;
+  }
+
+  .steps-container,
+  .steps-progress {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+
+  .step-card {
+    min-width: 150px;
+  }
+
+  .step-navigation {
+    gap: 10px;
+  }
+
+  .step-navigation .nav-button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 10px;
+  }
+
+  .student-card,
+  .assignment-card,
+  .team-card,
+  .report-item,
+  .my-task-card,
+  .teams-progress-card {
+    min-width: 0;
+  }
+
+  .admin-tasks-task-form-overlay,
+  .modal-overlay,
+  .confirmation-overlay,
+  .submission-link-modal-overlay,
+  .task-details-dialog__overlay {
+    padding: 12px !important;
+    align-items: flex-end;
+  }
+
+  .admin-tasks-task-form-modal,
+  .modal-content,
+  .confirmation-dialog,
+  .submission-link-modal,
+  .task-details-dialog {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: calc(100dvh - 24px) !important;
+    border-radius: 16px 16px 10px 10px;
+    overflow-y: auto;
+  }
+
+  .admin-tasks-task-form,
+  .modal-body,
+  .task-details-dialog__body {
+    padding: 16px;
+  }
+
+  .overflow-x-auto,
+  .table-container,
+  .table-responsive,
+  .tr-table-wrap,
+  .task-grid {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto !important;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .overflow-x-auto table,
+  .table-container table,
+  .table-responsive table,
+  .tr-table-wrap table {
+    min-width: 680px;
+  }
+
+  td,
+  th {
+    max-width: none;
+  }
+
+  .board-dashboard-page > .bg-white,
+  .team-submissions-page > .bg-white {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .board-dashboard-page .flex.items-center.justify-between,
+  .team-submissions-page .flex.items-center.justify-between {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .notification-container,
+  .notification {
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+
+  /* Compact dashboard: two useful cards per row instead of a long stack. */
+  .board-summary-grid,
+  .board-charts-grid,
+  .board-engineers-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
+
+  .board-summary-card,
+  .board-chart-card {
+    min-width: 0;
+    padding: 12px !important;
+  }
+
+  .board-filter-card {
+    padding: 12px !important;
+    margin-bottom: 14px;
+  }
+
+  .board-filter-card label {
+    margin-bottom: 4px;
+    font-size: 0.72rem !important;
+  }
+
+  .board-filter-card select {
+    min-height: 38px;
+    padding: 7px 10px;
+    font-size: 0.82rem !important;
+  }
+
+  .board-summary-card p.text-sm {
+    font-size: 0.72rem !important;
+    line-height: 1.25;
+  }
+
+  .board-summary-card p.text-3xl {
+    font-size: 1.45rem !important;
+    margin-top: 4px;
+  }
+
+  .board-summary-card .p-3 {
+    padding: 7px;
+  }
+
+  .board-summary-card .w-8,
+  .board-summary-card .h-8 {
+    width: 22px;
+    height: 22px;
+  }
+
+  .board-chart-card h3 {
+    min-height: 34px;
+    margin-bottom: 6px;
+    font-size: 0.78rem !important;
+    line-height: 1.25;
+  }
+
+  .board-chart-card .h-64 {
+    height: 155px;
+  }
+
+  .board-chart-card .text-2xl {
+    font-size: 1.1rem !important;
+  }
+
+  .board-chart-card .text-sm {
+    font-size: 0.66rem !important;
+    line-height: 1.25;
+  }
+
+  /* Team overview cards: two compact cards per row. */
+  .view-tasks .teams-list,
+  .teams-progress-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    justify-items: stretch;
+    gap: 10px;
+    padding: 0;
+  }
+
+  .view-tasks .filters-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+  }
+
+  .view-tasks .search-input-wrapper {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .view-tasks .filter-select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px;
+    border-width: 1px;
+    font-size: 0.76rem !important;
+  }
+
+  .view-tasks .team-card,
+  .teams-progress-card {
+    max-width: none;
+    padding: 10px;
+    border-radius: 12px;
+  }
+
+  .view-tasks .team-name,
+  .teams-progress-card-header h3 {
+    font-size: 0.86rem !important;
+    line-height: 1.3;
+    margin-bottom: 6px;
+  }
+
+  .view-tasks .team-details {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+
+  .view-tasks .team-class,
+  .view-tasks .team-grade {
+    max-width: 100%;
+    padding: 4px 6px;
+    font-size: 0.64rem;
+  }
+
+  .view-tasks .team-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 6px;
+    padding: 5px;
+  }
+
+  .view-tasks .stat-item {
+    gap: 2px;
+    min-height: 45px;
+    padding: 4px 2px;
+  }
+
+  .view-tasks .stat-label {
+    font-size: 0.52rem;
+    letter-spacing: 0;
+  }
+
+  .view-tasks .stat-value {
+    font-size: 0.9rem;
+  }
+
+  .view-tasks .team-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 7px;
+  }
+
+  .view-tasks .team-actions button {
+    width: 100%;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 3px;
+    gap: 3px;
+    border-radius: 8px;
+    font-size: 0.58rem;
+    justify-content: center;
+  }
+
+  .view-tasks .team-actions svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .teams-progress-card-header {
+    gap: 7px;
+    margin-bottom: 8px;
+  }
+
+  .teams-progress-card-header svg {
+    width: 28px;
+    height: 28px;
+    padding: 6px;
+    border-radius: 8px;
+  }
+
+  .teams-progress-card-info {
+    margin-bottom: 7px;
+  }
+
+  .teams-progress-card-info p {
+    margin: 3px 0;
+    font-size: 0.67rem;
+  }
+
+  .teams-progress-card .progress-label,
+  .teams-progress-card .progress-text {
+    font-size: 0.62rem;
+  }
+
+  .teams-progress-view-grid-btn {
+    width: 100%;
+    min-height: 34px;
+    padding: 7px 5px;
+    gap: 4px;
+    border-radius: 8px;
+    font-size: 0.62rem;
+    justify-content: center;
+  }
+
+  /* Mobile week picker: show two weeks per row, expand tasks on demand. */
+  .mobile-week-calendar .admin-tasks-weeks-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: start;
+    gap: 9px;
+  }
+
+  .mobile-week-calendar .admin-tasks-week-card {
+    min-width: 0;
+    border-width: 1px;
+    border-radius: 10px;
+    box-shadow: 0 2px 7px rgba(15, 23, 42, 0.08);
+  }
+
+  .mobile-week-calendar .admin-tasks-week-card.mobile-week-expanded {
+    grid-column: 1 / -1;
+  }
+
+  .mobile-week-calendar .admin-tasks-week-header {
+    min-height: 105px;
+    padding: 11px;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .mobile-week-calendar .admin-tasks-week-header:focus-visible {
+    box-shadow: inset 0 0 0 2px #3b82f6;
+  }
+
+  .mobile-week-calendar .admin-tasks-week-title {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 5px;
+    font-size: 0.9rem;
+  }
+
+  .mobile-week-calendar .current-badge {
+    margin-left: 0 !important;
+    font-size: 0.56rem !important;
+  }
+
+  .mobile-week-calendar .admin-tasks-week-dates {
+    font-size: 0.62rem;
+    line-height: 1.35;
+  }
+
+  .mobile-week-calendar .mobile-week-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 9px;
+    color: #64748b;
+    font-size: 0.66rem;
+    font-weight: 700;
+  }
+
+  .mobile-week-calendar .mobile-week-summary svg {
+    transition: transform 0.2s ease;
+  }
+
+  .mobile-week-calendar .mobile-week-expanded .mobile-week-summary svg {
+    transform: rotate(180deg);
+  }
+
+  .mobile-week-calendar .admin-tasks-week-tasks {
+    display: none;
+  }
+
+  .mobile-week-calendar .mobile-week-expanded .admin-tasks-week-tasks {
+    display: block;
+  }
+
+  /* Leader selection uses two compact member/team columns on phones. */
+  .leader-roster-panel .leader-student-chip {
+    width: calc(50% - 4px);
+    min-width: 0;
+    padding: 7px !important;
+    font-size: 0.66rem !important;
+  }
+
+  .leader-roster-panel .leader-student-chip > span:first-of-type {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .step4-assign-leaders .leader-filter-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .step4-assign-leaders .leader-filter-row label {
+    min-width: 0;
+    font-size: 0.68rem;
+  }
+
+  .step4-assign-leaders .leader-filter-row select {
+    padding: 7px;
+    font-size: 0.75rem !important;
+  }
+
+  .step4-assign-leaders [style*="grid-template-columns"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+
+  .step4-assign-leaders [style*="min-height: 160px"] {
+    min-height: 125px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .main-content,
+  .reports-page,
+  .task-details-page,
+  .admin-tasks-page,
+  .super-admin-page,
+  .staff-admin-page,
+  .teams-progress-container,
+  .my-tasks-page,
+  .urp-page,
+  .board-dashboard-page,
+  .team-submissions-page,
+  .team-reports-page {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+
+  .sidebar {
+    width: min(90vw, 300px);
+  }
+
+  .card,
+  .section-card,
+  .report-form-section,
+  .previous-reports-section,
+  .task-details-card,
+  .admin-tasks-week-card,
+  .week-card,
+  .my-task-card,
+  .urp-report-card,
+  .teams-progress-card,
+  .tr-controls,
+  .tr-report-paper {
+    border-radius: 10px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .admin-tasks-week-tasks,
+  .week-tasks {
+    padding: 10px;
+  }
+
+  .admin-tasks-week-task-item,
+  .week-task-item {
+    padding: 12px;
+  }
+
+  .action-buttons,
+  .form-actions,
+  .modal-actions,
+  .admin-tasks-week-task-actions,
+  .step-navigation {
+    flex-direction: column;
+  }
+
+  .action-buttons > *,
+  .form-actions > *,
+  .modal-actions > *,
+  .admin-tasks-week-task-actions > *,
+  .step-navigation > * {
+    width: 100%;
+  }
+
+  .tr-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tr-paper-heading {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .profile-hero-content,
+  .project-header-row,
+  .team-card-header,
+  .teams-progress-card-header {
+    align-items: flex-start;
+  }
+
+  .phase-header,
+  .phase-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .phase-details-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 768px) and (orientation: landscape) {
+  .hamburger-menu {
+    top: 8px;
+  }
+
+  .main-content,
+  .view-tasks,
+  .reports-page,
+  .task-details-page,
+  .phases-page,
+  .admin-tasks-page,
+  .super-admin-page,
+  .staff-admin-page,
+  .teams-progress-container,
+  .my-tasks-page,
+  .urp-page,
+  .board-dashboard-page,
+  .team-submissions-page,
+  .team-reports-page {
+    padding-top: 58px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

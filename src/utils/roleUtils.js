@@ -1,24 +1,42 @@
 /**
  * Role utility functions for checking user roles by name instead of ID
- * This solves the issue where role IDs might change but role names remain consistent
+ * Handles variations in casing, spaces, and claim names consistently
  */
 
 /**
+ * Normalizes any role string to a canonical lowercase token without spaces or underscores
+ */
+const normalizeRoleString = (roleStr) => {
+  if (!roleStr || typeof roleStr !== 'string') return '';
+  const cleaned = roleStr.toLowerCase().replace(/[\s_]/g, '');
+  if (cleaned === 'capstonesupervisor') return 'capstonelead';
+  return cleaned;
+};
+
+/**
  * Checks if a user has a specific role by role name
- * @param {Object} user - The user object containing role information
+ * @param {Object|string} user - The user object or role string
  * @param {string} roleName - The role name to check for (case-insensitive)
  * @returns {boolean} - True if user has the role, false otherwise
  */
 export const hasRole = (user, roleName) => {
   if (!user || !roleName) return false;
 
-  // Check role name from user object (from backend API)
-  const userRole = user.role || user.roleName;
-  if (userRole) {
-    return userRole.toLowerCase() === roleName.toLowerCase();
+  const targetNorm = normalizeRoleString(roleName);
+  if (!targetNorm) return false;
+
+  // If user is passed directly as a string
+  if (typeof user === 'string') {
+    return normalizeRoleString(user) === targetNorm;
   }
 
-  // No fallback - roles should come from the backend
+  // Check role properties from user object
+  const userRole = user.role || user.roleName || user.Role || user.userRole || user.role_name;
+  if (userRole) {
+    const userNorm = normalizeRoleString(userRole);
+    return userNorm === targetNorm;
+  }
+
   return false;
 };
 
@@ -50,12 +68,12 @@ export const isReviewer = (user) => {
 };
 
 /**
- * Checks if a user is a super admin or capstone lead (same permissions)
+ * Checks if a user is a super admin
  * @param {Object} user - The user object
- * @returns {boolean} - True if user is a super admin or capstone lead
+ * @returns {boolean} - True if user is a super admin
  */
 export const isSuperAdmin = (user) => {
-  return hasRole(user, "superadmin") || hasRole(user, "super admin") || hasRole(user, "capstonelead") || hasRole(user, "CapstoneLead");
+  return hasRole(user, "superadmin") || hasRole(user, "super admin");
 };
 
 /**
@@ -64,7 +82,7 @@ export const isSuperAdmin = (user) => {
  * @returns {boolean} - True if user is a staff admin
  */
 export const isStaffAdmin = (user) => {
-  return hasRole(user, "StaffAdmin") || hasRole(user, "staff admin");
+  return hasRole(user, "staffadmin") || hasRole(user, "staff admin");
 };
 
 /**
@@ -73,7 +91,7 @@ export const isStaffAdmin = (user) => {
  * @returns {boolean} - True if user is a board member
  */
 export const isBoard = (user) => {
-  return hasRole(user, "Board") || hasRole(user, "board");
+  return hasRole(user, "board");
 };
 
 /**
@@ -82,7 +100,7 @@ export const isBoard = (user) => {
  * @returns {boolean} - True if user is a capstone lead
  */
 export const isCapstoneLead = (user) => {
-  return hasRole(user, "capstonelead") || hasRole(user, "capstone lead") || hasRole(user, "CapstoneLead");
+  return hasRole(user, "capstonelead") || hasRole(user, "capstone lead") || hasRole(user, "capstonesupervisor");
 };
 
 /**
@@ -91,23 +109,18 @@ export const isCapstoneLead = (user) => {
  * @returns {string} - The role name or "Unknown"
  */
 export const getUserRole = (user) => {
-  console.log('getUserRole - Input user object:', user);
-
   if (!user) {
-    console.log('getUserRole - No user provided, returning "Unknown"');
     return "Unknown";
   }
 
-  // Return role name from user object if available
-  if (user.role || user.roleName) {
-    const role = user.role || user.roleName;
-    console.log('getUserRole - Found role:', role);
-    return role;
+  if (typeof user === 'string') {
+    return user;
   }
 
-  // No fallback - role should come from the backend
-  console.log('getUserRole - No role found in user object, returning "Unknown"');
-  console.log('getUserRole - User object keys:', Object.keys(user));
+  const role = user.role || user.roleName || user.Role || user.userRole || user.role_name;
+  if (role) {
+    return role;
+  }
 
   return "Unknown";
 };
@@ -121,9 +134,12 @@ export const getUserRole = (user) => {
 export const canAccessPage = (user, pageName) => {
   if (!user || !pageName) return false;
 
-  // Define page access rules by role
+  if (pageName.toLowerCase() === 'team-reports') {
+    return ['capstonelead', 'engineer', 'student'].includes(normalizeRoleString(getUserRole(user)));
+  }
+
   const accessRules = {
-    "student": [
+    student: [
       "dashboard",
       "my-project",
       "phases",
@@ -132,8 +148,9 @@ export const canAccessPage = (user, pageName) => {
       "phase-details",
       "teams-progress",
       "team-profile",
+      "internal-tasks",
     ],
-    "engineer": [
+    engineer: [
       "dashboard",
       "phases",
       "reports",
@@ -147,8 +164,9 @@ export const canAccessPage = (user, pageName) => {
       "user-reports",
       "my-assigned-tasks",
       "team-submissions",
+      "internal-tasks",
     ],
-    "reviewer": [
+    reviewer: [
       "dashboard",
       "phases",
       "reports",
@@ -160,23 +178,7 @@ export const canAccessPage = (user, pageName) => {
       "super-admin",
       "team-profile",
     ],
-    "superadmin": [
-      "dashboard",
-      "phases",
-      "reports",
-      "task-details",
-      "phase-details",
-      "teams-progress",
-      "view-tasks",
-      "admin-tasks",
-      "super-admin",
-      "team-profile",
-      "user-reports",
-      "my-assigned-tasks",
-      "engineers-tasks",
-      "team-submissions",
-    ],
-    "capstonelead": [
+    superadmin: [
       "dashboard",
       "phases",
       "reports",
@@ -192,7 +194,7 @@ export const canAccessPage = (user, pageName) => {
       "engineers-tasks",
       "team-submissions",
     ],
-    "capstone lead": [
+    capstonelead: [
       "dashboard",
       "phases",
       "reports",
@@ -208,23 +210,7 @@ export const canAccessPage = (user, pageName) => {
       "engineers-tasks",
       "team-submissions",
     ],
-    "CapstoneLead": [
-      "dashboard",
-      "phases",
-      "reports",
-      "task-details",
-      "phase-details",
-      "teams-progress",
-      "view-tasks",
-      "admin-tasks",
-      "super-admin",
-      "team-profile",
-      "user-reports",
-      "my-assigned-tasks",
-      "engineers-tasks",
-      "team-submissions",
-    ],
-    "staff admin": [
+    staffadmin: [
       "dashboard",
       "phases",
       "reports",
@@ -239,22 +225,7 @@ export const canAccessPage = (user, pageName) => {
       "user-reports",
       "my-assigned-tasks",
     ],
-    "staffadmin": [
-      "dashboard",
-      "phases",
-      "reports",
-      "task-details",
-      "phase-details",
-      "teams-progress",
-      "view-tasks",
-      "admin-tasks",
-      "super-admin",
-      "staff-admin",
-      "team-profile",
-      "user-reports",
-      "my-assigned-tasks",
-    ],
-    "board": [
+    board: [
       "dashboard",
       "phases",
       "reports",
@@ -268,8 +239,87 @@ export const canAccessPage = (user, pageName) => {
     ]
   };
 
-  const userRole = getUserRole(user).toLowerCase();
-  const allowedPages = accessRules[userRole] || [];
+  const rawRole = getUserRole(user);
+  const normalizedUserRole = normalizeRoleString(rawRole);
+  const allowedPages = accessRules[normalizedUserRole] || [];
 
   return allowedPages.includes(pageName.toLowerCase());
+};
+
+/**
+ * Returns formatted role metadata for dashboards (dashboard title, uppercase tag, subtitle)
+ * NO emojis are used.
+ * @param {Object|string} user - The user object or role string
+ * @returns {Object} Metadata including roleName, dashboardTitle, tagText, iconType, subtitle
+ */
+export const getRoleDashboardMeta = (user) => {
+  const rawRole = getUserRole(user);
+  const normalized = normalizeRoleString(rawRole);
+
+  switch (normalized) {
+    case 'student':
+      return {
+        roleName: 'Student',
+        dashboardTitle: 'Student Dashboard',
+        tagText: 'STUDENT DASHBOARD',
+        iconType: 'student',
+        subtitle: 'Track your capstone progress, deliverables, and upcoming phases'
+      };
+    case 'engineer':
+      return {
+        roleName: 'Engineer',
+        dashboardTitle: 'Engineer Dashboard',
+        tagText: 'ENGINEER DASHBOARD',
+        iconType: 'engineer',
+        subtitle: 'Manage your teams, review deliverables, and monitor project progress'
+      };
+    case 'reviewer':
+      return {
+        roleName: 'Reviewer',
+        dashboardTitle: 'Reviewer Dashboard',
+        tagText: 'REVIEWER DASHBOARD',
+        iconType: 'reviewer',
+        subtitle: 'Review assigned team submissions and project deliverables'
+      };
+    case 'capstonelead':
+      return {
+        roleName: 'Capstone Lead',
+        dashboardTitle: 'Capstone Lead Dashboard',
+        tagText: 'CAPSTONE LEAD DASHBOARD',
+        iconType: 'capstonelead',
+        subtitle: 'Comprehensive overview of the Capstone Project System'
+      };
+    case 'board':
+      return {
+        roleName: 'Board Member',
+        dashboardTitle: 'Board Member Dashboard',
+        tagText: 'BOARD MEMBER DASHBOARD',
+        iconType: 'board',
+        subtitle: 'Comprehensive overview of the Capstone Project System'
+      };
+    case 'staffadmin':
+      return {
+        roleName: 'Staff Admin',
+        dashboardTitle: 'Staff Admin Dashboard',
+        tagText: 'STAFF ADMIN DASHBOARD',
+        iconType: 'staffadmin',
+        subtitle: 'Manage teams, tasks, accounts, and system operations'
+      };
+    case 'superadmin':
+      return {
+        roleName: 'Super Admin',
+        dashboardTitle: 'Super Admin Dashboard',
+        tagText: 'SUPER ADMIN DASHBOARD',
+        iconType: 'superadmin',
+        subtitle: 'Full system administration, analytics, and platform oversight'
+      };
+    default:
+      return {
+        roleName: rawRole && rawRole !== 'Unknown' ? rawRole : 'User',
+        dashboardTitle: `${rawRole && rawRole !== 'Unknown' ? rawRole : 'User'} Dashboard`,
+        tagText: `${(rawRole && rawRole !== 'Unknown' ? rawRole : 'USER').toUpperCase()} DASHBOARD`,
+        iconType: 'default',
+        subtitle: 'Comprehensive overview of the Capstone Project System'
+      };
+  }
 };

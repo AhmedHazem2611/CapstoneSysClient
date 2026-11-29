@@ -1,33 +1,44 @@
 import axios from 'axios';
 import { API_BASE_URL } from '../config/apiConfig.js';
-import { withSecureErrorHandling, sanitizeError } from './secureErrorHandler.js';
+import { sanitizeError } from './secureErrorHandler.js';
 
 // Token configuration
 const ACCESS_TOKEN_LIFETIME_MINUTES = 15; // Backend token lifetime
 const REFRESH_BEFORE_EXPIRY_MINUTES = 1; // Refresh 1 minute before expiry
 const REFRESH_DELAY_MS = (ACCESS_TOKEN_LIFETIME_MINUTES - REFRESH_BEFORE_EXPIRY_MINUTES) * 60 * 1000; // 14 minutes
 
-// In-memory state for tokens and user data
-let accessToken = null;
-let userData = null;
+// Session state for tokens and user data (persisted so cross-site Vercel reloads stay authenticated)
+const STORAGE_TOKEN_KEY = 'capstone_engineer_token';
+const STORAGE_USER_KEY = 'capstone_engineer_user';
+
+let accessToken = (() => {
+  try { return sessionStorage.getItem(STORAGE_TOKEN_KEY); } catch { return null; }
+})();
+let userData = (() => {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+})();
 let isRefreshing = false;
 let refreshTimeout = null;
 let refreshPromise = null;
 
 const clearLegacyStorage = () => {
   try {
+    sessionStorage.removeItem(STORAGE_TOKEN_KEY);
+    sessionStorage.removeItem(STORAGE_USER_KEY);
     localStorage.removeItem('accessToken');
     localStorage.removeItem('authToken');
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     localStorage.removeItem('userId');
-    console.log('Cleared legacy localStorage items');
-  } catch (error) {
-    console.log('No legacy localStorage items to clear');
+  } catch {
+    // Ignore storage errors
   }
 };
-
-clearLegacyStorage();
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -39,12 +50,17 @@ const apiClient = axios.create({
 
 // Function to set access token and schedule refresh
 const setAccessTokenAndScheduleRefresh = (token) => {
-  // Only update if token is actually different
   if (accessToken === token) {
     return;
   }
-  
+
   accessToken = token;
+  try {
+    if (token) sessionStorage.setItem(STORAGE_TOKEN_KEY, token);
+    else sessionStorage.removeItem(STORAGE_TOKEN_KEY);
+  } catch {
+    // Ignore storage errors
+  }
   
   // Clear existing timeout
   if (refreshTimeout) {
@@ -180,10 +196,16 @@ export const authService = {
   async login(email, password) {
     try {
       const response = await apiClient.post('/Account/Login', { email, password });
-      if (response.data.accessToken) {
-        setAccessTokenAndScheduleRefresh(response.data.accessToken);
+      const token = response.data?.accessToken || response.data?.token;
+      if (token) {
+        setAccessTokenAndScheduleRefresh(token);
         if (response.data.user) {
           userData = response.data.user;
+          try {
+            sessionStorage.setItem(STORAGE_USER_KEY, JSON.stringify(response.data.user));
+          } catch {
+            // Ignore storage errors
+          }
         }
       }
       return response.data;
@@ -225,7 +247,7 @@ export const authService = {
       const payload = JSON.parse(atob(accessToken.split('.')[1]));
       const expirationTime = payload.exp * 1000;
       return Date.now() < expirationTime;
-    } catch (error) {
+    } catch {
       return false;
     }
   },
@@ -236,6 +258,12 @@ export const authService = {
 
   storeUser(userDataParam) {
     userData = userDataParam;
+    try {
+      if (userDataParam) sessionStorage.setItem(STORAGE_USER_KEY, JSON.stringify(userDataParam));
+      else sessionStorage.removeItem(STORAGE_USER_KEY);
+    } catch {
+      // Ignore storage errors
+    }
   },
 
   getAccessToken() {
@@ -263,7 +291,7 @@ export const authService = {
       const expirationTime = payload.exp * 1000;
       const checkTime = Date.now() + (REFRESH_BEFORE_EXPIRY_MINUTES * 60 * 1000);
       return expirationTime < checkTime;
-    } catch (error) {
+    } catch {
       return true;
     }
   },

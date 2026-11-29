@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Eye, EyeOff, Lock, Mail, LogIn, AlertCircle, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Lock, Mail, LogIn, AlertCircle, Loader2, ShieldCheck } from "lucide-react";
 import { authService } from "../../utils/authService";
 import { validators } from "../../utils/inputValidation";
+import { isEngineer } from "../../utils/roleUtils";
 
 const Login = ({ onLoginSuccess }) => {
   const [formData, setFormData] = useState({
@@ -11,7 +12,6 @@ const Login = ({ onLoginSuccess }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
-  const [showDemoMenu, setShowDemoMenu] = useState(false);
   const [rateLimited, setRateLimited] = useState({ active: false, seconds: 0, totalSeconds: 0 });
   const [countdownId, setCountdownId] = useState(null);
   const [retryUntil, setRetryUntil] = useState(null);
@@ -65,8 +65,13 @@ const Login = ({ onLoginSuccess }) => {
       // Use the auth service to login
       const response = await authService.login(validation.sanitizedData.email, validation.sanitizedData.password);
 
-      // The auth service already stores the tokens and user data
-      // Just call the success callback to redirect to dashboard
+      if (response.user && !isEngineer(response.user)) {
+        authService.clearAuth();
+        setError("This demo is configured for the Engineer role only. Use Launch Engineer Demo to sign in.");
+        setIsLoading(false);
+        return;
+      }
+
       if (onLoginSuccess && response.user) {
         onLoginSuccess(response.user);
       }
@@ -177,20 +182,16 @@ const Login = ({ onLoginSuccess }) => {
     }
   };
 
-  const demoAccounts = [
-    { role: 'Student', email: 'student@example.com', icon: '🎓', color: 'from-blue-500 to-blue-600' },
-    { role: 'Capstone Lead', email: 'capstonelead@example.com', icon: '⭐', color: 'from-purple-500 to-purple-600' },
-    { role: 'Super Admin', email: 'superadmin@example.com', icon: '👑', color: 'from-red-500 to-red-600' },
-    { role: 'Staff Admin', email: 'staffadmin@example.com', icon: '🛡️', color: 'from-orange-500 to-orange-600' },
-    { role: 'Engineer', email: 'engineer@example.com', icon: '🔧', color: 'from-cyan-500 to-cyan-600' },
-    { role: 'Board', email: 'board@example.com', icon: '💼', color: 'from-indigo-500 to-indigo-600' },
-  ];
-
-  const handleDemoLogin = async (email) => {
+  const handleDemoLogin = async () => {
     setIsLoading(true);
     setError("");
     try {
-      const response = await authService.login(email, "password123");
+      const response = await authService.login("engineer@example.com", "password123");
+      if (response.user && !isEngineer(response.user)) {
+        authService.clearAuth();
+        setError("Demo account does not have Engineer role.");
+        return;
+      }
       if (onLoginSuccess && response.user) {
         onLoginSuccess(response.user);
       }
@@ -244,10 +245,14 @@ const Login = ({ onLoginSuccess }) => {
                   <p className="text-sm text-gray-600 font-medium leading-tight mt-1">Capstone System</p>
                 </div>
               </div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-red-700 text-xs font-bold uppercase tracking-wider mb-4">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Engineer Role Demo</span>
+              </div>
               <h2 className="text-4xl font-extrabold text-gray-900 mb-3 tracking-tight">
                 Welcome Back
               </h2>
-              <p className="text-gray-600 text-base">Sign in to your account to continue</p>
+              <p className="text-gray-600 text-base">Sign in as a Supervising Engineer</p>
             </div>
 
             {/* Form */}
@@ -385,7 +390,7 @@ const Login = ({ onLoginSuccess }) => {
               </button>
             </form>
 
-            {/* Demo Login Toggle */}
+            {/* Demo Login Button */}
             <div className="mt-8 relative">
               <div className="absolute inset-0 flex items-center">
                 <div className="w-full border-t border-gray-200"></div>
@@ -394,32 +399,16 @@ const Login = ({ onLoginSuccess }) => {
                 <span className="px-2 bg-white text-gray-500 font-medium tracking-wide">OR</span>
               </div>
             </div>
-            
+
             <button
               type="button"
-              onClick={() => setShowDemoMenu(!showDemoMenu)}
-              className="mt-6 w-full bg-white border-2 border-gray-200 hover:border-red-300 hover:bg-red-50/50 text-gray-700 font-bold py-3 px-4 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 shadow-sm"
+              onClick={handleDemoLogin}
+              disabled={isLoading || rateLimited.active}
+              className="mt-6 w-full bg-red-50/70 border-2 border-red-200 hover:border-red-400 hover:bg-red-50 text-red-700 font-bold py-3.5 px-4 rounded-xl transition-all duration-200 flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              🚀 Quick Demo Login
+              <ShieldCheck className="w-5 h-5" />
+              <span>Launch Engineer Demo (Senior 3)</span>
             </button>
-
-            {/* Demo Menu */}
-            {showDemoMenu && (
-              <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 animate-in fade-in slide-in-from-top-4 duration-300">
-                {demoAccounts.map((acc, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => handleDemoLogin(acc.email)}
-                    disabled={isLoading}
-                    className={`bg-gradient-to-r ${acc.color} shadow-md hover:shadow-xl hover:-translate-y-1 transition-all duration-300 text-white rounded-xl p-3 flex flex-col items-center justify-center gap-2 opacity-95 hover:opacity-100 disabled:opacity-50 border border-white/20`}
-                  >
-                    <span className="text-2xl drop-shadow-md">{acc.icon}</span>
-                    <span className="text-[11px] sm:text-xs font-bold tracking-wide">{acc.role}</span>
-                  </button>
-                ))}
-              </div>
-            )}
 
             {/* Footer */}
             <div className="mt-8 pt-6 border-t border-gray-200/60 text-center">

@@ -1,3 +1,5 @@
+import { parseApiDate } from "./dateTime.js"
+
 /**
  * Status Constants for Frontend
  * This file contains all status IDs used in the frontend to match the backend StatusConstants
@@ -16,6 +18,8 @@ export const STATUS_CONSTANTS = {
   TASK_SUBMITTED_ON_TIME: 10,
   TASK_SUBMITTED_LATE: 11,
   TASK_COMPLETED_LATE: 13,
+  TASK_RESUBMITTED: 99,
+  TASK_RESUBMITTED_LATE: 100,
 
   // Report Status IDs
   REPORT_SUBMITTED: 1,
@@ -34,6 +38,9 @@ export const STATUS_CONSTANTS = {
   ROLE_ENGINEER: 5,
   ROLE_BOARD: 26,
 };
+
+export const isResubmissionStatus = (statusId) => [STATUS_CONSTANTS.TASK_RESUBMITTED, STATUS_CONSTANTS.TASK_RESUBMITTED_LATE].includes(Number(statusId))
+export const getResubmissionStatusText = (statusId) => Number(statusId) === STATUS_CONSTANTS.TASK_RESUBMITTED_LATE ? "Resubmitted Late" : "Resubmitted"
 
 /**
  * Helper functions for status management
@@ -87,15 +94,16 @@ export const StatusHelpers = {
     
     const isSubmissionVeryLate = (submittedDate, deadline) => {
       if (!submittedDate || !deadline) return false
-      const submissionDate = new Date(submittedDate)
-      const deadlineDate = new Date(deadline)
+      const submissionDate = parseApiDate(submittedDate)
+      const deadlineDate = parseApiDate(deadline)
+      if (!submissionDate || !deadlineDate) return false
       const daysLate = Math.ceil((submissionDate - deadlineDate) / (1000 * 60 * 60 * 24))
       return daysLate > 3
     }
 
     switch (statusId) {
       case STATUS_CONSTANTS.TASK_COMPLETED:
-        if (submittedDate && deadline && new Date(submittedDate) > new Date(deadline)) {
+        if (submittedDate && deadline && parseApiDate(submittedDate) > parseApiDate(deadline)) {
           if (isSubmissionVeryLate(submittedDate, deadline)) return "Completed Very Late"
           return "Completed Late";
         }
@@ -108,13 +116,17 @@ export const StatusHelpers = {
           return "Completed Very Late"
         }
         return "Completed Late";
+      case STATUS_CONSTANTS.TASK_RESUBMITTED:
+        return "Resubmitted";
+      case STATUS_CONSTANTS.TASK_RESUBMITTED_LATE:
+        return "Resubmitted Late";
       case STATUS_CONSTANTS.TASK_SUBMITTED_LATE:
         if (submittedDate && deadline && isSubmissionVeryLate(submittedDate, deadline)) {
           return "Submitted Very Late"
         }
         return "Submitted Late";
       case STATUS_CONSTANTS.TASK_SUBMITTED_ON_TIME:
-        if (submittedDate && deadline && new Date(submittedDate) > new Date(deadline)) {
+        if (submittedDate && deadline && parseApiDate(submittedDate) > parseApiDate(deadline)) {
           if (isSubmissionVeryLate(submittedDate, deadline)) return "Submitted Very Late"
           return "Submitted Late";
         }
@@ -154,6 +166,10 @@ export const StatusHelpers = {
         return "#e53e3e"; // Red for Submitted Late
       case STATUS_CONSTANTS.TASK_COMPLETED_LATE:
         return "#d69e2e"; // Yellow for Completed Late
+      case STATUS_CONSTANTS.TASK_RESUBMITTED:
+        return "#3182ce";
+      case STATUS_CONSTANTS.TASK_RESUBMITTED_LATE:
+        return "#e53e3e";
       case STATUS_CONSTANTS.TASK_PENDING:
         return "#d69e2e"; // Yellow
       default:
@@ -180,7 +196,8 @@ const isDeadlinePassed = (deadlineString, isLateFromServer = null) => {
   if (!deadlineString) return false;
   
   try {
-    const deadline = new Date(deadlineString);
+    const deadline = parseApiDate(deadlineString);
+    if (!deadline) return false;
     const now = new Date();
     return now > deadline;
   } catch (error) {

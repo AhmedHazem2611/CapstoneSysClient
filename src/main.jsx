@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import App from "./App.jsx";
 import "./index.css";
+import "./responsive.css";
 import { API_CONFIG } from "./config/apiConfig.js";
 import { suppressNetworkErrors } from "./utils/secureErrorHandler.js";
 

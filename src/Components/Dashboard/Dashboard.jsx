@@ -1,198 +1,241 @@
 import React from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import Sidebar from "../Sidebar/Sidebar";
 import MainContent from "../MainContent/MainContent";
-import PhasesPage from "../PhasesPage/PhasesPage";
-import TaskDetailsPage from "../TaskDetailsPage/TaskDetailsPage";
-import ReportsPage from "../ReportsPage/ReportsPage";
-import TeamsProgress from "../TeamsProgress/TeamsProgress";
-import ViewTasks from "../ViewTasks/ViewTasks";
+import ViewTasks from "../TeamsOverviewPage/ViewTasks";
 import AdminTasksPage from "../AdminTasksPage/AdminTasksPage";
 import SuperAdminPage from "../SuperAdminPage/SuperAdminPage";
-import StaffAdminPage from "../StaffAdminPage/StaffAdminPage";
-import MyProjectPage from "../MyProjectPage/MyProjectPage";
-import TeamProfile from "../TeamProfile/TeamProfile";
+import TeamProfile from "../TeamProfilePage/TeamProfile";
 import UserReportsPage from "../UserReportsPage/UserReportsPage";
 import MyAssignedTasksPage from "../MyAssignedTasksPage/MyAssignedTasksPage";
-import EngineersTasksPage from "../EngineersTasksPage/EngineersTasksPage";
-import BoardDashboard from "../BoardDashboard/BoardDashboard";
 import TeamSubmissionsPage from "../TeamSubmissionsPage/TeamSubmissionsPage";
-import { canAccessPage, isStudent, isBoard, isCapstoneLead, isSuperAdmin, isEngineer, isReviewer } from "../../utils/roleUtils";
 import { isDevelopment } from "../../config/apiConfig";
 import "./Dashboard.css";
 
+const TEAM_DETAILS_TABS = ["profile", "reports", "tasks", "progress"];
+const ORDERED_TEAMS_STORAGE_KEY = "teamsOverviewOrderedTeams";
+const ENGINEER_PAGES = new Set([
+  "dashboard",
+  "view-tasks",
+  "team-profile",
+  "my-assigned-tasks",
+  "user-reports",
+  "team-submissions",
+  "admin-tasks",
+  "super-admin",
+]);
+
+const parseTeamDetailsPath = (pathname = "") => {
+  const match = pathname.match(/^\/teams\/([^/?#]+)\/details(?:\/([^/?#]+))?/i);
+  if (!match) return null;
+  const teamId = decodeURIComponent(match[1]);
+  const rawTab = (match[2] || "profile").toLowerCase();
+  const tab = TEAM_DETAILS_TABS.includes(rawTab) ? rawTab : "profile";
+  return { teamId, tab };
+};
+
 const Dashboard = ({ onLogout, user }) => {
-  const [currentPage, setCurrentPage] = React.useState("dashboard");
-  const [selectedPhase, setSelectedPhase] = React.useState(null);
-  const [selectedTask, setSelectedTask] = React.useState(null);
-  const [previousPage, setPreviousPage] = React.useState("dashboard");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const initialTeamDetails = parseTeamDetailsPath(window.location.pathname);
+
+  const [currentPage, setCurrentPage] = React.useState(() =>
+    initialTeamDetails ? "team-profile" : "dashboard"
+  );
   const [teamIdFilter, setTeamIdFilter] = React.useState(null);
-  const [selectedTeamId, setSelectedTeamId] = React.useState(null);
+  const [selectedTeamId, setSelectedTeamId] = React.useState(
+    () => initialTeamDetails?.teamId ?? null
+  );
+  const [teamDetailsTab, setTeamDetailsTab] = React.useState(
+    () => initialTeamDetails?.tab ?? "profile"
+  );
+  const [teamProfileReturnPage, setTeamProfileReturnPage] = React.useState("view-tasks");
+  const [orderedTeams, setOrderedTeams] = React.useState(() => {
+    try {
+      const raw = sessionStorage.getItem(ORDERED_TEAMS_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
 
-  // Get the current user's ID from the user object
-  const currentUserId = user?.id || null;
+  const prevPathnameRef = React.useRef(null);
+  const currentPageRef = React.useRef(currentPage);
+  const teamProfileReturnPageRef = React.useRef(teamProfileReturnPage);
+  currentPageRef.current = currentPage;
+  teamProfileReturnPageRef.current = teamProfileReturnPage;
 
-  const handlePageChange = (newPage, teamId = null) => {
-    // Check if user can access the requested page based on their role
-    if (!canAccessPage(user, newPage)) {
-      if (isDevelopment() === 'development') {
-        console.log("Access denied to:", newPage, "for role:", user?.role || "Unknown");
-      }
-      return; // Don't allow access to restricted pages
+  React.useEffect(() => {
+    const prevPath = prevPathnameRef.current;
+    const pathChanged = prevPath !== location.pathname;
+    prevPathnameRef.current = location.pathname;
+
+    if (!pathChanged) return;
+
+    const parsedTeamDetails = parseTeamDetailsPath(location.pathname);
+    if (parsedTeamDetails) {
+      setSelectedTeamId(parsedTeamDetails.teamId);
+      setTeamDetailsTab(parsedTeamDetails.tab);
+      setCurrentPage("team-profile");
+      return;
     }
 
-    setPreviousPage(currentPage);
+    if (
+      prevPath &&
+      parseTeamDetailsPath(prevPath) &&
+      !parsedTeamDetails &&
+      currentPageRef.current === "team-profile"
+    ) {
+      const fallbackPage = ENGINEER_PAGES.has(teamProfileReturnPageRef.current)
+        ? teamProfileReturnPageRef.current
+        : "view-tasks";
+      setTeamIdFilter(null);
+      setCurrentPage(fallbackPage);
+    }
+  }, [location.pathname]);
+
+  const currentUserId = user?.id || user?.Id || user?.accountId || user?.AccountId || null;
+
+  const handlePageChange = (newPage, teamId = null, options = {}) => {
+    if (!ENGINEER_PAGES.has(newPage)) {
+      if (isDevelopment()) {
+        console.log("Page restricted in Engineer demo:", newPage);
+      }
+      return;
+    }
+
     setCurrentPage(newPage);
-    setTeamIdFilter(teamId);
     if (newPage === "team-profile") {
-      setSelectedTeamId(teamId);
+      const targetTeamId = teamId ?? selectedTeamId;
+      const targetTab = TEAM_DETAILS_TABS.includes(options.tab) ? options.tab : "profile";
+      if (currentPage !== "team-profile") {
+        setTeamProfileReturnPage(currentPage);
+      }
+      if (Array.isArray(options.orderedTeams) && options.orderedTeams.length > 0) {
+        setOrderedTeams(options.orderedTeams);
+        try {
+          sessionStorage.setItem(ORDERED_TEAMS_STORAGE_KEY, JSON.stringify(options.orderedTeams));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      setTeamIdFilter(null);
+      setSelectedTeamId(targetTeamId);
+      setTeamDetailsTab(targetTab);
+      if (targetTeamId != null) {
+        navigate(`/teams/${targetTeamId}/details/${targetTab}`);
+      }
+      return;
+    }
+
+    setTeamIdFilter(teamId);
+    if (parseTeamDetailsPath(location.pathname)) {
+      navigate("/", { replace: true });
     }
   };
 
   const handleSidebarPageChange = (newPage) => {
-    // Check if user can access the requested page based on their role
-    if (!canAccessPage(user, newPage)) {
-      if (isDevelopment() === 'development') {
-        console.log("Access denied to:", newPage, "for role:", user?.role || "Unknown");
-      }
-      return; // Don't allow access to restricted pages
-    }
-
-    setPreviousPage(currentPage);
+    if (!ENGINEER_PAGES.has(newPage)) return;
     setCurrentPage(newPage);
-    setTeamIdFilter(null); // Clear team filter when navigating from sidebar
+    setTeamIdFilter(null);
+    if (parseTeamDetailsPath(location.pathname)) {
+      navigate("/", { replace: true });
+    }
   };
 
   const renderCurrentPage = () => {
-    // For students, only allow access to specific pages
-    if (isStudent(user)) {
-      if (currentPage === "task-details" && (selectedPhase || selectedTask)) {
-        return (
-          <TaskDetailsPage
-            task={selectedTask}
-            phase={selectedPhase}
-            selectedTask={selectedTask}
-            setCurrentPage={handlePageChange}
-            previousPage={previousPage}
-            currentUserId={currentUserId}
-            user={user}
-          />
-        );
-      } else if (currentPage === "phase-details" && selectedPhase) {
-        return (
-          <PhasesPage
-            setCurrentPage={handlePageChange}
-            setSelectedPhase={setSelectedPhase}
-            currentUserId={currentUserId}
-            user={user}
-          />
-        );
-      } else if (currentPage === "my-project") {
-        return <MyProjectPage user={user} />
-      } else if (currentPage === "phases") {
-        return (
-          <PhasesPage
-            setCurrentPage={handlePageChange}
-            setSelectedPhase={setSelectedPhase}
-            setSelectedTask={setSelectedTask}
-            currentUserId={currentUserId}
-            user={user}
-            previousPage={previousPage}
-          />
-        );
-      } else if (currentPage === "reports") {
-        return <ReportsPage currentUserId={currentUserId} user={user} />;
-      } else if (currentPage === "teams-progress") {
-        return <TeamsProgress setCurrentPage={handlePageChange} currentUserId={currentUserId} user={user} />;
-      } else {
-        // Default to dashboard for students
-        return <MainContent
-          currentStudentId={currentUserId}
-          setCurrentPage={handlePageChange}
-          setSelectedPhase={setSelectedPhase}
+    if (currentPage === "view-tasks") {
+      return (
+        <ViewTasks
+          teamIdFilter={teamIdFilter}
+          currentUserId={currentUserId}
           user={user}
-        />;
-      }
+          openTeamProfile={(teamId, teamsList) =>
+            handlePageChange("team-profile", teamId, { orderedTeams: teamsList })
+          }
+          setCurrentPage={handlePageChange}
+        />
+      );
     }
 
-    // For other roles, allow access to all pages
-    if (currentPage === "task-details" && (selectedPhase || selectedTask)) {
+    if (currentPage === "team-profile") {
       return (
-        <TaskDetailsPage
-          task={selectedTask}
-          phase={selectedPhase}
-          selectedTask={selectedTask}
-          setCurrentPage={handlePageChange}
-          previousPage={previousPage}
-          currentUserId={currentUserId}
+        <TeamProfile
+          teamId={selectedTeamId}
           user={user}
+          setCurrentPage={handlePageChange}
+          activeTab={teamDetailsTab}
+          orderedTeams={orderedTeams}
+          onNavigateTeam={(nextTeamId) =>
+            handlePageChange("team-profile", nextTeamId, { tab: teamDetailsTab })
+          }
+          onTabChange={(nextTab, options = {}) => {
+            setTeamDetailsTab(nextTab);
+            if (selectedTeamId != null) {
+              navigate(`/teams/${selectedTeamId}/details/${nextTab}`, {
+                replace: Boolean(options.replace),
+              });
+            }
+          }}
+          onBack={() => {
+            const fallbackPage = ENGINEER_PAGES.has(teamProfileReturnPage)
+              ? teamProfileReturnPage
+              : "view-tasks";
+            setTeamIdFilter(null);
+            setCurrentPage(fallbackPage);
+            navigate("/");
+          }}
         />
       );
-    } else if (currentPage === "phase-details" && selectedPhase) {
+    }
+
+    if (currentPage === "admin-tasks") {
       return (
-        <PhasesPage
-          setCurrentPage={handlePageChange}
-          setSelectedPhase={setSelectedPhase}
+        <AdminTasksPage
           currentUserId={currentUserId}
           user={user}
-        />
-      );
-    } else if (currentPage === "phases") {
-      return (
-        <PhasesPage
           setCurrentPage={handlePageChange}
-          setSelectedPhase={setSelectedPhase}
-          setSelectedTask={setSelectedTask}
-          currentUserId={currentUserId}
-          user={user}
-          previousPage={previousPage}
         />
       );
-    } else if (currentPage === "reports") {
-      return <ReportsPage currentUserId={currentUserId} user={user} />;
-    } else if (currentPage === "teams-progress") {
-      return <TeamsProgress setCurrentPage={handlePageChange} currentUserId={currentUserId} user={user} />;
-    } else if (currentPage === "view-tasks") {
-      return <ViewTasks
-        teamIdFilter={teamIdFilter}
-        currentUserId={currentUserId}
-        user={user}
-        openTeamProfile={(teamId) => handlePageChange("team-profile", teamId)}
-        setCurrentPage={handlePageChange}
-      />;
-    } else if (currentPage === "team-profile") {
-      return <TeamProfile teamId={selectedTeamId} user={user} setCurrentPage={handlePageChange} />
-    } else if (currentPage === "admin-tasks") {
-      return <AdminTasksPage
-        currentUserId={currentUserId}
-        user={user}
-        setCurrentPage={handlePageChange}
-        setSelectedTask={setSelectedTask}
-      />;
-    } else if (currentPage === "super-admin") {
+    }
+
+    if (currentPage === "super-admin") {
       return <SuperAdminPage user={user} />;
-    } else if (currentPage === "staff-admin") {
-      return <StaffAdminPage user={user} />;
-    } else if (currentPage === "user-reports") {
+    }
+
+    if (currentPage === "user-reports") {
       return <UserReportsPage user={user} currentUserId={currentUserId} />;
-    } else if (currentPage === "my-assigned-tasks") {
-      return <MyAssignedTasksPage user={user} currentUserId={currentUserId} setCurrentPage={handlePageChange} setSelectedTask={setSelectedTask} />;
-    } else if (currentPage === "engineers-tasks") {
-      return <EngineersTasksPage user={user} currentUserId={currentUserId} setCurrentPage={handlePageChange} />;
-    } else if (currentPage === "team-submissions") {
-      return <TeamSubmissionsPage user={user} currentUserId={currentUserId} setCurrentPage={handlePageChange} />;
-    } else if (currentPage === "dashboard" && (isBoard(user) || isSuperAdmin(user) || isCapstoneLead(user))) {
-      // Board, SuperAdmin, and CapstoneLead roles see the Board Dashboard with charts
-      return <BoardDashboard user={user} setCurrentPage={handlePageChange} />;
-    } else {
-      // Use the logged-in user's ID (no more hardcoded ID 9)
-      return <MainContent
+    }
+
+    if (currentPage === "my-assigned-tasks") {
+      return (
+        <MyAssignedTasksPage
+          user={user}
+          currentUserId={currentUserId}
+          setCurrentPage={handlePageChange}
+        />
+      );
+    }
+
+    if (currentPage === "team-submissions") {
+      return (
+        <TeamSubmissionsPage
+          user={user}
+          currentUserId={currentUserId}
+          setCurrentPage={handlePageChange}
+        />
+      );
+    }
+
+    return (
+      <MainContent
         currentStudentId={currentUserId}
         setCurrentPage={handlePageChange}
-        setSelectedPhase={setSelectedPhase}
         user={user}
-      />;
-    }
+      />
+    );
   };
 
   return (
@@ -203,7 +246,6 @@ const Dashboard = ({ onLogout, user }) => {
         isOpen={isSidebarOpen}
         setIsOpen={setIsSidebarOpen}
         onLogout={onLogout}
-        user={user}
       />
       {renderCurrentPage()}
     </div>
@@ -211,7 +253,3 @@ const Dashboard = ({ onLogout, user }) => {
 };
 
 export default Dashboard;
-
-// Note: This component now passes dynamic user data to all child components
-// No more hardcoded IDs, uses user.id from login instead
-

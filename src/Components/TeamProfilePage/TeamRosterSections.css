@@ -1,0 +1,379 @@
+.team-roster-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.roster-section-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 18px 16px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.03);
+  box-sizing: border-box;
+  transition: all 0.2s ease;
+}
+
+.roster-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.roster-section-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #2d3748;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.roster-count-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #718096;
+  background: #edf2f7;
+  padding: 2px 8px;
+  border-radius: 12px;
+}
+
+.member-cards-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+}
+
+.member-grid-card {
+  width: 106px;
+  flex: 0 0 106px;
+  background: #ffffff;
+  border: 1px solid #edf2f7;
+  border-radius: 12px;
+  padding: 12px 8px 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-sizing: border-box;
+  min-height: 120px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+}
+
+.member-grid-card:hover {
+  transform: translateY(-2px);
+  border-color: #cbd5e1;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.07);
+}
+
+.member-grid-card.is-leader {
+  border: 1.5px solid #feb2b2;
+  background: linear-gradient(180deg, #fffafa 0%, #ffffff 100%);
+}
+
+.member-grid-card.is-leader:hover {
+  border-color: #e53e3e;
+  box-shadow: 0 6px 16px rgba(229, 62, 62, 0.12);
+}
+
+/* Larger card variant for Engineers */
+.member-grid-card.variant-engineer {
+  width: 132px;
+  flex: 0 0 132px;
+  min-height: 138px;
+  padding: 14px 10px 12px 10px;
+}
+
+.member-grid-card.variant-engineer:hover {
+  border-color: #93c5fd;
+  box-shadow: 0 6px 16px rgba(49, 130, 206, 0.12);
+}
+
+.member-grid-card.variant-engineer .member-card-avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 17px;
+}
+
+.member-grid-card.variant-engineer .member-card-name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.member-grid-card.variant-engineer .member-card-role {
+  font-size: 11.5px;
+  color: #2b6cb0;
+  font-weight: 600;
+}
+
+/* Larger card variant for Capstone Supervisors */
+.member-grid-card.variant-supervisor {
+  width: 160px;
+  flex: 0 0 160px;
+  min-height: 152px;
+  padding: 16px 14px 14px 14px;
+  border: 1.5px solid #ede9fe;
+  background: linear-gradient(180deg, #faf5ff 0%, #ffffff 100%);
+}
+
+.member-grid-card.variant-supervisor:hover {
+  border-color: #c4b5fd;
+  box-shadow: 0 8px 20px rgba(124, 58, 237, 0.14);
+}
+
+.member-grid-card.variant-supervisor .member-card-avatar-wrap {
+  margin-bottom: 10px;
+}
+
+.member-grid-card.variant-supervisor .member-card-avatar {
+  width: 52px;
+  height: 52px;
+  font-size: 20px;
+}
+
+.member-grid-card.variant-supervisor .member-card-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 3px;
+}
+
+.member-grid-card.variant-supervisor .member-card-role {
+  font-size: 12px;
+  color: #7c3aed;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.member-card-avatar-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 8px;
+  position: relative;
+}
+
+.member-card-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  user-select: none;
+}
+
+.member-card-avatar.member-avatar {
+  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
+  box-shadow: 0 2px 6px rgba(229, 62, 62, 0.25);
+}
+
+.member-card-avatar.leader-avatar {
+  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
+  box-shadow: 0 2px 6px rgba(229, 62, 62, 0.35);
+}
+
+.member-card-avatar.engineer-avatar {
+  background: linear-gradient(135deg, #3182ce 0%, #2b6cb0 100%);
+  box-shadow: 0 2px 6px rgba(49, 130, 206, 0.25);
+}
+
+.member-card-avatar.supervisor-avatar {
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.25);
+}
+
+.member-card-badge.leader-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  background: #fee2e2;
+  color: #c53030;
+  border: 1px solid #fecaca;
+  border-radius: 999px;
+  padding: 1px 6px;
+  margin-top: 4px;
+  line-height: 1.2;
+}
+
+.member-card-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.member-card-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #2d3748;
+  margin: 0 0 2px 0;
+  line-height: 1.25;
+  width: 100%;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+}
+
+.member-card-role {
+  font-size: 11px;
+  color: #718096;
+  font-weight: 500;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.member-card-email {
+  font-size: 10px;
+  color: #a0aec0;
+  width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  margin-top: 2px;
+}
+
+.roster-empty-state {
+  padding: 14px 10px;
+  text-align: center;
+  color: #a0aec0;
+  font-size: 12.5px;
+  background: #f8fafc;
+  border: 1px dashed #e2e8f0;
+  border-radius: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 480px) {
+  .member-cards-grid {
+    gap: 8px;
+  }
+  .member-grid-card {
+    width: 96px;
+    flex: 0 0 96px;
+    padding: 10px 6px 8px 6px;
+    min-height: 110px;
+  }
+  .member-grid-card.variant-engineer {
+    width: 115px;
+    flex: 0 0 115px;
+    min-height: 122px;
+  }
+  .member-grid-card.variant-engineer .member-card-avatar {
+    width: 38px;
+    height: 38px;
+    font-size: 15px;
+  }
+  .member-grid-card.variant-supervisor {
+    width: 135px;
+    flex: 0 0 135px;
+    min-height: 132px;
+  }
+  .member-grid-card.variant-supervisor .member-card-avatar {
+    width: 42px;
+    height: 42px;
+    font-size: 17px;
+  }
+  .member-card-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+  }
+}
+
+/* Bottom section 3-column grid layout */
+.team-roster-sections.bottom-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  width: 100%;
+  align-items: stretch;
+}
+
+.team-roster-sections.bottom-roster-grid .roster-section-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.team-roster-sections.bottom-roster-grid .member-cards-grid {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 10px;
+  flex: 1;
+  align-content: start;
+}
+
+.team-roster-sections.bottom-roster-grid .member-cards-grid-engineers {
+  gap: 12px;
+}
+
+.team-roster-sections.bottom-roster-grid .member-cards-grid-supervisors {
+  gap: 14px;
+}
+
+@media (max-width: 1024px) {
+  .team-roster-sections.bottom-roster-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+/* Loading state for roster sections */
+.roster-loading-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 12px;
+  gap: 10px;
+  color: #718096;
+  font-size: 13px;
+  min-height: 118px;
+  background: #f8fafc;
+  border: 1px dashed #e2e8f0;
+  border-radius: 10px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.roster-loading-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid #e2e8f0;
+  border-top: 2.5px solid #e53e3e;
+  border-radius: 50%;
+  animation: rosterSpin 0.8s linear infinite;
+}
+
+@keyframes rosterSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
