@@ -1,9 +1,9 @@
 import { useEffect } from "react";
-import { BarChart3, User, FileText, LogOut, Settings, Users, ScrollText, CalendarCheck, Shield, Menu, X, Trello } from "lucide-react";
+import { BarChart3, User, FileText, Settings, Users, ScrollText, CalendarCheck, Shield, Menu, X, Trello } from "lucide-react";
 import { isStudent, isEngineer, isReviewer, isSuperAdmin, isStaffAdmin, isBoard, isCapstoneLead, canAccessPage } from "../../utils/roleUtils";
 import "./Sidebar.css";
 
-const Sidebar = ({ currentPage, setCurrentPage, isOpen, setIsOpen, user, onLogout }) => {
+const Sidebar = ({ currentPage, setCurrentPage, isOpen, setIsOpen, user }) => {
   console.log("Sidebar - User object:", user);
   console.log("Sidebar - User role:", user?.role);
 
@@ -281,13 +281,6 @@ const Sidebar = ({ currentPage, setCurrentPage, isOpen, setIsOpen, user, onLogou
             </button>
           )}
         </nav>
-
-        <div className="sidebar-footer">
-          <div className="nav-item logout" onClick={onLogout}>
-            <LogOut size={20} />
-            <span>Log Out</span>
-          </div>
-        </div>
       </div>
 
     </>

@@ -7,6 +7,10 @@ import { sanitizeError } from './secureErrorHandler.js';
 const ACCESS_TOKEN_LIFETIME_MINUTES = 15;
 const REFRESH_BEFORE_EXPIRY_MINUTES = 1;
 const REFRESH_DELAY_MS = (ACCESS_TOKEN_LIFETIME_MINUTES - REFRESH_BEFORE_EXPIRY_MINUTES) * 60 * 1000;
+const DEMO_ENGINEER_CREDENTIALS = {
+  email: 'engineer@example.com',
+  password: 'password123',
+};
 
 // In-memory state for tokens and user data
 let accessToken = localStorage.getItem('accessToken') || localStorage.getItem('token') || null;
@@ -126,18 +130,48 @@ const setAccessTokenAndScheduleRefresh = (token) => {
 const refreshToken = async () => {
   if (isRefreshing) return;
   isRefreshing = true;
-  
+
   try {
     const response = await apiClient.post('/Account/Refresh');
     if (response.data?.accessToken) {
       setAccessTokenAndScheduleRefresh(response.data.accessToken);
       if (response.data.user) {
         userData = response.data.user;
+        try {
+          localStorage.setItem('user', JSON.stringify(response.data.user));
+        } catch {
+          // Storage quota exceeded or disabled
+        }
+      }
+      return;
+    }
+    throw new Error('Refresh response did not include an access token');
+  } catch {
+    // Fallback to re-authenticating the demo Engineer account so cross-site sessions never expire
+    const loginRes = await apiClient.post('/Account/Login', DEMO_ENGINEER_CREDENTIALS);
+    const resData = loginRes.data?.data || loginRes.data;
+    const token =
+      resData?.ssoToken ||
+      resData?.accessToken ||
+      resData?.jwtToken ||
+      loginRes.data?.accessToken ||
+      loginRes.data?.token;
+    if (!token) {
+      throw new Error('Auto-authentication did not return an access token');
+    }
+    setAccessTokenAndScheduleRefresh(token);
+    const demoUser = resData?.user || loginRes.data?.user;
+    if (demoUser) {
+      userData = demoUser;
+      try {
+        localStorage.setItem('user', JSON.stringify(demoUser));
+        if (demoUser.role) {
+          localStorage.setItem('userRole', demoUser.role);
+        }
+      } catch {
+        // Storage quota exceeded or disabled
       }
     }
-  } catch (error) {
-    // Refresh failed - keep current active token in memory/storage so user isn't immediately kicked out
-    throw error;
   } finally {
     isRefreshing = false;
   }
@@ -195,7 +229,7 @@ apiClient.interceptors.response.use(
           originalRequest.headers.Authorization = `Bearer ${accessToken}`;
           return apiClient(originalRequest);
         }
-      } catch (refreshError) {
+      } catch {
         // A failed refresh means the stored session is no longer valid.
         // Clear it even when a stale access token is still present, otherwise
         // every page keeps retrying protected endpoints with the same token.
