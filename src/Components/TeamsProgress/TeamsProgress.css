@@ -163,8 +163,8 @@
 }
 
 .search-box:focus-within {
-  border-color: linear-gradient(135deg, #e53e3ee3 0%, #c53030de 100%);
-  box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+  border-color: #e53e3e;
+  box-shadow: 0 0 0 4px rgba(229, 62, 62, 0.1);
   transform: translateY(-2px);
 }
 
@@ -199,9 +199,9 @@
 }
 
 .grade-filter:focus {
-  border-color: linear-gradient(135deg, #e53e3ee3 0%, #c53030de 100%);
+  border-color: #e53e3e;
   outline: none;
-  box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+  box-shadow: 0 0 0 4px rgba(229, 62, 62, 0.1);
   transform: translateY(-2px);
 }
 
@@ -243,10 +243,10 @@
 
 .teams-progress-card-header svg {
   color: white;
-  background: linear-gradient(135deg, #e53e3ee3 0%, #c53030de 100%);
+  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
   padding: 12px;
   border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(229, 62, 62, 0.3);
+  box-shadow: 0 4px 12px rgba(229, 62, 62, 0.35);
 }
 
 .teams-progress-card-header h3 {
@@ -257,12 +257,12 @@
 }
 
 .teams-progress-card-info {
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 
 .teams-progress-card-info p {
-  margin: 8px 0;
-  font-size: 14px;
+  margin: 6px 0;
+  font-size: 13px;
   color: #64748b;
 }
 
@@ -280,7 +280,7 @@
   align-items: center;
   gap: 10px;
   padding: 14px 24px;
-  background: linear-gradient(135deg, #e53e3ee3 0%, #c53030de 100%);
+  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
   color: white;
   border: none;
   border-radius: 12px;
@@ -288,7 +288,7 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
-  box-shadow: 0 4px 12px rgba(229, 62, 62, 0.3);
+  box-shadow: 0 4px 12px rgba(229, 62, 62, 0.35);
 }
 
 .teams-progress-view-grid-btn:hover {
@@ -371,7 +371,7 @@
   align-items: center;
   gap: 10px;
   padding: 12px 20px;
-  background: linear-gradient(135deg, #e53e3ee3 0%, #c53030de 100%) !important;
+  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%) !important;
   color: white;
   border: none;
   border-radius: 12px;
@@ -379,19 +379,19 @@
   font-weight: 600;
   cursor: pointer;
   transition: all 0.3s ease;
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+  box-shadow: 0 4px 12px rgba(229, 62, 62, 0.35);
 }
 
 .back-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+  box-shadow: 0 8px 20px rgba(229, 62, 62, 0.45);
 }
 
 .grid-header h2 {
   margin: 0;
   font-size: 28px;
   font-weight: 700;
-  background: linear-gradient(135deg, #e53e3ee3 0%, #c53030de 100%);
+  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;

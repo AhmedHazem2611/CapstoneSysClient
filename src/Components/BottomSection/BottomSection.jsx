@@ -4,45 +4,26 @@ import { useNotification } from "../../contexts/NotificationContext"
 import { API_BASE_URL, isDevelopment } from '../../config/apiConfig.js';
 import { axiosInstance } from '../../utils/authService';
 import "./BottomSection.css"
+import { getTeamSupervisors } from "../../utils/teamSupervisor"
+import TeamRosterSections from "../TeamProfilePage/TeamRosterSections"
 
 const BottomSection = ({ currentStudentId = null, user = null }) => {
   const [teamMembers, setTeamMembers] = useState([])
   const [reviewers, setReviewers] = useState([])
-  const [capstoneSupervisor, setCapstoneSupervisor] = useState(null)
+  const [capstoneSupervisor, setCapstoneSupervisor] = useState([])
+  const [teamLeaderAccountId, setTeamLeaderAccountId] = useState(null)
   const [teamClassInfo, setTeamClassInfo] = useState({ id: null, name: null })
   const [loading, setLoading] = useState(true)
-  const [retryCount, setRetryCount] = useState(0)
-  const [isVisible, setIsVisible] = useState(false)
   const [hasTeam, setHasTeam] = useState(true)
   const { showError } = useNotification()
 
   // Use the passed currentStudentId or fall back to user.id
-  const effectiveStudentId = currentStudentId || user?.id
+  const effectiveStudentId = currentStudentId || user?.id || user?.Id || user?.accountId || user?.AccountId
   const MAX_RETRIES = 3
   const RETRY_DELAY = 1000
 
   const abortControllerRef = useRef(null)
   const isMountedRef = useRef(true)
-  const sectionRef = useRef(null)
-
-  // Intersection Observer for entrance animations
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true)
-          observer.disconnect()
-        }
-      },
-      { threshold: 0.1 },
-    )
-
-    if (sectionRef.current) {
-      observer.observe(sectionRef.current)
-    }
-
-    return () => observer.disconnect()
-  }, [])
 
   // Helper functions
   const extractArrayFromResponse = useCallback((data, fallbackKeys = []) => {
@@ -126,6 +107,7 @@ const BottomSection = ({ currentStudentId = null, user = null }) => {
 
         if (!currentStudentTeam) {
           setHasTeam(false)
+          setCapstoneSupervisor([])
           setLoading(false)
           return
         }
@@ -135,16 +117,26 @@ const BottomSection = ({ currentStudentId = null, user = null }) => {
         
         // Handle team data safely
         const teamsData = extractArrayFromResponse(teamResponse.data);
-        const team = teamsData.find(t => t.id === currentStudentTeam.teamId)
+        const team = teamsData.find(t => t.id === currentStudentTeam.teamId);
+
+        const leaderId = team?.teamLeaderAccountId ?? team?.TeamLeaderAccountId ?? null;
+        setTeamLeaderAccountId(leaderId);
 
         // Build member details directly from TeamMembers API to avoid forbidden Account/{id} calls
-        const teamMembersWithDetails = studentTeamMembers.map((tm) => ({
-          name: tm.memberName || tm.MemberName || "Unknown Member",
-          id: tm.teamMemberAccountId || tm.TeamMemberAccountId,
-          role: tm.teamMemberDescription || tm.TeamMemberDescription || "Team Member",
-          accountId: tm.teamMemberAccountId || tm.TeamMemberAccountId,
-          email: tm.memberEmail || tm.MemberEmail || ""
-        }))
+        const teamMembersWithDetails = studentTeamMembers.map((tm) => {
+          const memberId = tm.teamMemberAccountId || tm.TeamMemberAccountId;
+          const isLeader = Boolean(leaderId && (String(memberId) === String(leaderId)));
+          const memberName = tm.memberName || tm.MemberName || "Unknown Member";
+          return {
+            name: memberName,
+            fullName: memberName,
+            id: memberId,
+            accountId: memberId,
+            role: tm.teamMemberDescription || tm.TeamMemberDescription || (isLeader ? "Team Leader" : "Team Member"),
+            email: tm.memberEmail || tm.MemberEmail || "",
+            isLeader: isLeader,
+          };
+        });
 
         if (!isMountedRef.current) return
         setTeamMembers(teamMembersWithDetails)
@@ -224,13 +216,15 @@ const BottomSection = ({ currentStudentId = null, user = null }) => {
                 const filteredReviewers = reviewersArray;
                 
                 const mappedReviewers = filteredReviewers.map((reviewer) => {
-                  const mappedReviewer = {
-                    name: reviewer.fullNameEn || "Unknown Engineer",
+                  const reviewerName = reviewer.fullNameEn || reviewer.name || "Unknown Engineer";
+                  return {
+                    name: reviewerName,
+                    fullName: reviewerName,
                     role: "Engineer",
                     id: reviewer.accountId || reviewer.id,
+                    email: reviewer.email || "",
                     assignedClassId: classId, // Since API already filtered by class
                   };
-                  return mappedReviewer;
                 });
                 
                 return mappedReviewers;
@@ -246,31 +240,8 @@ const BottomSection = ({ currentStudentId = null, user = null }) => {
           fetchPromises.push(Promise.resolve([]));
         }
 
-        // Fetch capstone supervisors (real accounts only; no fallback)
-        fetchPromises.push(
-          axiosInstance.get(`/Account/CapstoneSupervisors`)
-            .then(supervisorsResponse => {
-              const supervisorsArray = extractArrayFromResponse(supervisorsResponse.data);
-              
-              if (!supervisorsArray || supervisorsArray.length === 0) {
-                return [];
-              }
-
-              return supervisorsArray.map((supervisor) => ({
-                name: supervisor.fullNameEn || supervisor.fullNameAr || supervisor.FullNameEn || supervisor.FullNameAr || "Unknown Supervisor",
-                role: "Capstone Supervisor",
-                id: supervisor.id || supervisor.accountId || supervisor.Id || supervisor.AccountId,
-              }));
-            })
-            .catch(error => {
-              if (isDevelopment() === 'development') {
-                console.warn("Error fetching capstone supervisors:", error);
-              }
-              return [];
-            })
-        );
-
-        const [reviewersList, supervisorsList] = await Promise.all(fetchPromises);
+        const [reviewersList] = await Promise.all(fetchPromises);
+        const supervisorsList = getTeamSupervisors(team);
 
         if (!isMountedRef.current) return;
         setReviewers(reviewersList);
@@ -314,215 +285,24 @@ const BottomSection = ({ currentStudentId = null, user = null }) => {
     }
   }, [fetchTeamData])
 
-  // Handle retry functionality
-  const handleRetry = useCallback(() => {
-    setRetryCount(0)
-    fetchTeamData()
-  }, [fetchTeamData])
-
-  // Enhanced render functions
-  const renderLoadingState = (message) => (
-    <div className="loading-container" role="status" aria-label={message}>
-      <div className="loading-spinner" aria-hidden="true"></div>
-      <div className="loading-text">
-        <span className="loading-title">{message}</span>
-        <span className="loading-subtitle">Please wait...</span>
-      </div>
-    </div>
-  )
-
-  const renderErrorState = (message) => (
-    <div className="error-container" role="alert">
-      <div className="error-icon" aria-hidden="true">
-        ⚠️
-      </div>
-      <div className="error-message">{message}</div>
-      <button onClick={handleRetry} className="retry-button" aria-label="Retry loading data">
-        Try Again
-      </button>
-      {retryCount > 0 && (
-        <span className="retry-indicator" aria-live="polite">
-          Retrying... ({retryCount}/{MAX_RETRIES})
-        </span>
-      )}
-    </div>
-  )
-
-  const renderNoDataState = (message) => (
-    <div className="no-data" role="status" aria-label={message}>
-      <div className="no-data-icon" aria-hidden="true">
-        📋
-      </div>
-      <span>{message}</span>
-    </div>
-  )
-
-  const renderReviewersSection = () => {
-    if (isDevelopment() === 'development') {
-      console.log("renderReviewersSection - Info:", {
-        loading,
-        teamClassInfo,
-        reviewers,
-        reviewersLength: reviewers.length
-      });
-    }
-
-    if (loading) {
-      return renderLoadingState("Loading engineers");
-    }
-
-    if (!teamClassInfo.id) {
-      return (
-        <div className="no-data" role="status" aria-label="No class assigned">
-          <div className="no-data-icon" aria-hidden="true">
-            🏫
-          </div>
-          <span>No class assigned to this team</span>
-        </div>
-      );
-    }
-
-    if (reviewers.length === 0) {
-      return (
-        <div className="no-data" role="status" aria-label="No reviewers for class">
-          <div className="no-data-icon" aria-hidden="true">
-            👥
-          </div>
-          <span>No engineers assigned to class: {teamClassInfo.name || `Class ${teamClassInfo.id}`}</span>
-        </div>
-      );
-    }
-
-    // Since API already filtered reviewers by class, we don't need to filter again
-    if (isDevelopment() === 'development') {
-      console.log("Reviewers are already filtered by class from API");
-      console.log("Team class info:", teamClassInfo);
-      console.log("All available reviewers:", reviewers);
-    }
-    
-    const assignedReviewers = reviewers; // No need to filter again
-    
-    if (isDevelopment() === 'development') {
-      console.log("All reviewers are assigned to this class:", assignedReviewers);
-      console.log("Reviewers count:", assignedReviewers.length);
-    }
-
-    if (assignedReviewers.length === 0) {
-      return (
-        <div className="no-data" role="status" aria-label="Reviewers not assigned to team class">
-          <div className="no-data-icon" aria-hidden="true">
-            ⚠️
-          </div>
-          <span>Engineers are not assigned to class: {teamClassInfo.name || `Class ${teamClassInfo.id}`}</span>
-        </div>
-      );
-    }
-
-    return (
-      <>
-        {assignedReviewers.map((reviewer, index) => (
-          <div
-            key={reviewer.id || index}
-            className="reviewer"
-            role="listitem"
-            tabIndex="0"
-            aria-label={`Engineer: ${reviewer.name}, Role: ${reviewer.role}`}
-          >
-            <div className="reviewer-avatar" aria-hidden="true">
-              {reviewer.name.charAt(0).toUpperCase()}
-            </div>
-            <div className="reviewer-info">
-              <span className="reviewer-name">{reviewer.name}</span>
-              <span className="reviewer-role">{reviewer.role}</span>
-            </div>
-          </div>
-        ))}
-      </>
-    );
-  };
-
   if (!hasTeam) {
     return null
   }
 
   return (
     <section
-      ref={sectionRef}
-      className={`bottom-section ${isVisible ? "visible" : ""}`}
+      className="bottom-section"
       role="region"
       aria-label="Team information"
     >
-      {/* Team Members Card */}
-      <article className="section-card " aria-labelledby="team-members-title">
-        <h3 id="team-members-title" className="section-title">
-          Team Members
-        </h3>
-        <div className="team-members" role="list" aria-label="Team members list">
-          {loading
-            ? renderLoadingState("Loading team members")
-            : teamMembers.length > 0
-                ? teamMembers.map((member, index) => (
-                    <div
-                      key={member.accountId || index}
-                      className="team-member"
-                      role="listitem"
-                      tabIndex="0"
-                      aria-label={`Team member: ${member.name}, ID: ${member.id}, Role: ${member.role}`}
-                    >
-                      <div className="member-avatar" aria-hidden="true">
-                        {member.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="member-info">
-                        <span className="member-name">{member.name}</span>
-                        <span className="member-role">{member.role}</span>
-                      </div>
-                    </div>
-                  ))
-                : renderNoDataState("No team members found")}
-        </div>
-      </article>
-
-      {/* Engineers Card */}
-      <article className="section-card reviewers-card" aria-labelledby="reviewers-title">
-        <h3 id="reviewers-title" className="section-title">
-          Engineers
-        </h3>
-        <div className="reviewers" role="list" aria-label="Reviewers list">
-          {renderReviewersSection()}
-        </div>
-      </article>
-
-      {/* Capstone Supervisor Card */}
-      <article className="section-card supervisor-card" aria-labelledby="supervisor-title">
-        <h3 id="supervisor-title" className="section-title">
-          Capstone Supervisor
-        </h3>
-        <div className="supervisor-container">
-          {loading ? (
-            renderLoadingState("Loading supervisor")
-          ) : capstoneSupervisor && capstoneSupervisor.length > 0 ? (
-            capstoneSupervisor.map((supervisor, index) => (
-              <div
-                key={supervisor.id || index}
-                className="supervisor"
-                tabIndex="0"
-                aria-label={`Supervisor: ${supervisor.name}, Role: ${supervisor.role}`}
-              >
-                <div className="supervisor-avatar" aria-hidden="true">
-                  {supervisor.name.charAt(0).toUpperCase()}
-                </div>
-                <div className="supervisor-info">
-                  <span className="supervisor-name">{supervisor.name}</span>
-                  <span className="supervisor-role">{supervisor.role}</span>
-                  
-                </div>
-              </div>
-            ))
-          ) : (
-            renderNoDataState("No supervisor assigned")
-          )}
-        </div>
-      </article>
+      <TeamRosterSections
+        members={teamMembers}
+        reviewers={reviewers}
+        supervisors={capstoneSupervisor || []}
+        teamLeaderAccountId={teamLeaderAccountId}
+        className="bottom-roster-grid"
+        loading={loading}
+      />
     </section>
   )
 }
@@ -531,6 +311,3 @@ export default React.memo(BottomSection)
 
 // Note: This component now receives dynamic user data from the Dashboard
 // No more hardcoded fallback values, uses currentStudentId prop instead
- 
-
-

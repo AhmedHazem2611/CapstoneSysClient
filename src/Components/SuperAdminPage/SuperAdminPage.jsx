@@ -9,7 +9,7 @@ import Step6AddToSystem from './Step6AddToSystem';
 import { isEngineer } from '../../utils/roleUtils';
 import './SuperAdminPage.css';
 
-const SuperAdminPage = ({ user }) => {
+const SuperAdminPage = ({ user, setCurrentPage }) => {
   const [activeTab, setActiveTab] = useState('team-creation');
   const [currentStep, setCurrentStep] = useState(1);
   const [isWorkflowComplete, setIsWorkflowComplete] = useState(false);
@@ -198,6 +198,7 @@ const SuperAdminPage = ({ user }) => {
                      onPrev={prevStep} 
                      currentStep={currentStep}
                      user={user}
+                     setCurrentPage={setCurrentPage}
                    />
                  )}
                  {currentStep === 2 && !isEngineer(user) && (
@@ -214,6 +215,7 @@ const SuperAdminPage = ({ user }) => {
                      onPrev={prevStep} 
                      currentStep={currentStep}
                      user={user}
+                     setCurrentPage={setCurrentPage}
                    />
                  )}
                  {currentStep === 4 && (

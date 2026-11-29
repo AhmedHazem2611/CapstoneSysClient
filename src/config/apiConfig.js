@@ -1,21 +1,23 @@
-// Simple API Configuration
-// Easy to modify for different environments
+// API Configuration
+// Uses Vite environment variables — set values in .env.development or .env.production
+// Run `npm run build` for production (automatically picks up .env.production)
 
-// Change this to switch between development and production
-const CURRENT_ENV = 'production'; // Change to 'production' when deploying
+const isProd = import.meta.env.PROD;
 
 const config = {
   development: {
-    API_BASE_URL: 'http://localhost:5048/api',
+    API_BASE_URL: import.meta.env.VITE_API_BASE_URL || 'https://capstonic.runasp.net/api',
     API_TIMEOUT: 10000,
     DEBUG: true
   },
   production: {
-    API_BASE_URL: 'https://capstonic.runasp.net/api', // Replace with your production URL
+    API_BASE_URL: import.meta.env.VITE_API_BASE_URL || 'https://capstonic.runasp.net/api',
     API_TIMEOUT: 20000,
     DEBUG: false
   }
 };
+
+const CURRENT_ENV = isProd ? 'production' : 'development';
 
 // Export the current environment configuration
 export const API_CONFIG = config[CURRENT_ENV];
@@ -29,7 +31,7 @@ export const DEBUG = API_CONFIG.DEBUG;
 export const CURRENT_ENVIRONMENT = CURRENT_ENV;
 
 // Helper function to check if we're in development mode
-export const isDevelopment = () => CURRENT_ENV === 'development';
+export const isDevelopment = () => !isProd;
 
 // Helper function to get full API URL
 export const getApiUrl = (endpoint) => {

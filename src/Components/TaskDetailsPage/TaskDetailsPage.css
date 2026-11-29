@@ -402,6 +402,27 @@
   font-style: italic;
 }
 
+.already-submitted-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.edit-submission-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 28px;
+}
+
+.submission-edit-hint {
+  font-size: 13px;
+  color: #718096;
+  margin: 6px 0 0 0;
+  font-style: italic;
+}
+
 /* Key Details Section */
 .task-key-details {
   background-color: #f7fafc;

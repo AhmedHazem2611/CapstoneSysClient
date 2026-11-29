@@ -1,7 +1,11 @@
 
 .my-project-page {
+  flex: 1;
   width: 100%;
-  padding: 0 24px 24px 24px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0;
+  overflow-x: hidden;
 }
 
 /* Loading Animation Styles */
@@ -19,6 +23,16 @@
   border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
   animation: fadeInUp 0.3s ease-out;
+  margin: 24px;
+}
+
+.no-team-message {
+  margin: 24px;
+  padding: 40px 20px;
+  background: white;
+  border-radius: 16px;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 .loading-spinner {
@@ -93,12 +107,20 @@
 }
 
 .hero {
-  background: linear-gradient(135deg, #e53e3e, #f56565);
+  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
   border-bottom-left-radius: 16px;
   border-bottom-right-radius: 16px;
-  padding: 24px;
-  margin: 0 -24px 16px -24px;
+  padding: 20px 24px;
+  margin: 0 0 16px 0;
   color: #fff;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.myproject-content {
+  padding: 0 24px 24px 24px;
+  box-sizing: border-box;
+  width: 100%;
 }
 
 .hero-content { display: flex; flex-direction: column; gap: 6px; }
@@ -135,8 +157,9 @@
 
 .myproject-grid {
   display: grid;
-  grid-template-columns: 1.3fr 1fr;
-  gap: 16px;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 20px;
+  align-items: start;
 }
 
 .card {
@@ -174,8 +197,15 @@
   background: #f7fafc;
 }
 
-/* Ensure long continuous text also wraps in editors */
-.textarea { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+/* Ensure long continuous text wraps in editors and disable manual resizing */
+.my-project-page .textarea {
+  resize: none !important;
+  overflow-y: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  box-sizing: border-box;
+}
 
 .actions {
   display: flex;
@@ -198,13 +228,7 @@
 
 .right-column { display: flex; flex-direction: column; gap: 16px; }
 
-.preview-title, .tips-title { margin: 0 0 10px 0; font-size: 16px; color: #2d3748; }
-.preview-item { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px dashed #e2e8f0; }
-.preview-item:last-child { border-bottom: none; }
-.preview-label { color: #718096; font-size: 13px; }
-.preview-value { color: #2d3748; font-weight: 600; overflow-wrap: anywhere; word-break: break-word; }
-.preview-item.multiline { flex-direction: column; align-items: flex-start; }
-.preview-paragraph { margin: 4px 0 0 0; color: #2d3748; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.tips-title { margin: 0 0 10px 0; font-size: 16px; color: #2d3748; }
 
 .tips-list { margin: 0; padding-left: 18px; color: #4a5568; }
 .tips-list li { margin-bottom: 6px; }

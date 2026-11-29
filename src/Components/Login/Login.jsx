@@ -1,8 +1,30 @@
 import React, { useEffect, useState } from "react";
-import { Eye, EyeOff, Lock, Mail, LogIn, AlertCircle, Loader2, ShieldCheck } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  LogIn,
+  AlertCircle,
+  Loader2,
+  Wrench,
+  Zap,
+  ChevronRight,
+} from "lucide-react";
 import { authService } from "../../utils/authService";
 import { validators } from "../../utils/inputValidation";
 import { isEngineer } from "../../utils/roleUtils";
+
+const INSTANT_LOGIN_ROLES = [
+  {
+    id: "engineer",
+    roleName: "Engineer (Senior 3)",
+    actionLabel: "Login as Engineer",
+    email: "engineer@example.com",
+    password: "password123",
+    icon: Wrench,
+  },
+];
 
 const Login = ({ onLoginSuccess }) => {
   const [formData, setFormData] = useState({
@@ -11,12 +33,12 @@ const Login = ({ onLoginSuccess }) => {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [instantLoadingRole, setInstantLoadingRole] = useState(null);
   const [error, setError] = useState("");
   const [rateLimited, setRateLimited] = useState({ active: false, seconds: 0, totalSeconds: 0 });
   const [countdownId, setCountdownId] = useState(null);
   const [retryUntil, setRetryUntil] = useState(null);
   const [capsLockOn, setCapsLockOn] = useState(false);
-  // Removed localStorage-based remaining requests; backend rate limiting is authoritative
 
   // Cleanup interval on unmount
   useEffect(() => {
@@ -26,12 +48,6 @@ const Login = ({ onLoginSuccess }) => {
       }
     };
   }, [countdownId]);
-
-  // Removed localStorage persistence for remaining requests
-
-  // Removed client-side counter reset; backend controls rate limit
-
-  // Removed localStorage check/reset loop
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -43,9 +59,9 @@ const Login = ({ onLoginSuccess }) => {
     if (error) setError("");
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const executeLogin = async (email, password, roleId = null) => {
     setIsLoading(true);
+    if (roleId) setInstantLoadingRole(roleId);
     setError("");
     setRateLimited({ active: false, seconds: 0, totalSeconds: 0 });
     if (countdownId) {
@@ -55,42 +71,45 @@ const Login = ({ onLoginSuccess }) => {
 
     try {
       // Validate input before sending
-      const validation = validators.login(formData);
+      const validation = validators.login({ email, password });
       if (!validation.isValid) {
-        setError(validation.errors.join(', '));
+        setError(validation.errors.join(", "));
         setIsLoading(false);
+        setInstantLoadingRole(null);
         return;
       }
 
       // Use the auth service to login
-      const response = await authService.login(validation.sanitizedData.email, validation.sanitizedData.password);
+      const response = await authService.login(
+        validation.sanitizedData.email,
+        validation.sanitizedData.password
+      );
 
-      if (response.user && !isEngineer(response.user)) {
+      // The auth service already stores the tokens and user data
+      // Enforce Engineer-only access for this demo
+      if (!response.user || !isEngineer(response.user)) {
         authService.clearAuth();
-        setError("This demo is configured for the Engineer role only. Use Launch Engineer Demo to sign in.");
-        setIsLoading(false);
+        setError("This demo is restricted to the Engineer role. Use the Engineer quick-access login below.");
         return;
       }
 
-      if (onLoginSuccess && response.user) {
+      // Just call the success callback to redirect to dashboard
+      if (onLoginSuccess) {
         onLoginSuccess(response.user);
       }
-      
-      // Remaining requests handled server-side
-      
     } catch (err) {
       if (err.isRateLimited) {
         const seconds = Math.max(1, err.retryAfter || 60);
         setRateLimited({ active: true, seconds, totalSeconds: seconds });
         const until = new Date(Date.now() + seconds * 1000);
         setRetryUntil(until);
-        
+
         // Clear any existing countdown
         if (countdownId) {
           clearInterval(countdownId);
         }
-        
-        // Start countdown with better formatting
+
+        // Start countdown with formatting
         const id = setInterval(() => {
           setRateLimited((prev) => {
             if (!prev.active) return prev;
@@ -98,21 +117,20 @@ const Login = ({ onLoginSuccess }) => {
             if (next === 0) {
               clearInterval(id);
               setError(""); // Clear error when countdown ends
-              // Counter reset not tracked client-side
               return { active: false, seconds: 0, totalSeconds: 0 };
             }
-            
+
             // Update error message with countdown
             const minutes = Math.floor(next / 60);
             const remainingSeconds = next % 60;
             const timeStr = minutes > 0 ? `${minutes}m ${remainingSeconds}s` : `${remainingSeconds}s`;
             setError(`⏰ Too many requests. Please wait ${timeStr} before trying again.`);
-            
+
             return { active: true, seconds: next, totalSeconds: prev.totalSeconds };
           });
         }, 1000);
         setCountdownId(id);
-        
+
         // Initial error message
         const minutes = Math.floor(seconds / 60);
         const remainingSeconds = seconds % 60;
@@ -121,25 +139,20 @@ const Login = ({ onLoginSuccess }) => {
       } else {
         // Extract error message from response
         let errorMessage = err.message || "Login failed. Please check your credentials and try again.";
-        
-        // Check if we have response data with remaining requests
+
         if (err.response?.data) {
           const responseData = err.response.data;
-          
-          // Update error message if provided
+
           if (responseData.message) {
             errorMessage = responseData.message;
           }
-          
-          
-          // Check if account is locked
+
           if (responseData.lockedUntil) {
             const lockTime = new Date(responseData.lockedUntil);
             const now = new Date();
             const timeDiff = Math.max(0, Math.ceil((lockTime - now) / 1000));
-            
+
             if (timeDiff > 0) {
-              // Show account lockout message
               const minutes = Math.floor(timeDiff / 60);
               const seconds = timeDiff % 60;
               const timeStr = minutes > 0 ? `${minutes}m ${seconds}s` : `${seconds}s`;
@@ -147,16 +160,28 @@ const Login = ({ onLoginSuccess }) => {
             }
           }
         }
-        
+
         setError(errorMessage);
-        console.log('Full error response:', err.response?.data);
-        
-        // Remaining requests handled server-side
+        console.log("Full error response:", err.response?.data);
       }
-      console.error("Login error:", err);
     } finally {
       setIsLoading(false);
+      setInstantLoadingRole(null);
     }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    await executeLogin(formData.email, formData.password);
+  };
+
+  const handleInstantLogin = async (role) => {
+    if (isLoading || rateLimited.active) return;
+    setFormData({
+      email: role.email,
+      password: role.password,
+    });
+    await executeLogin(role.email, role.password, role.id);
   };
 
   const togglePasswordVisibility = () => {
@@ -165,8 +190,7 @@ const Login = ({ onLoginSuccess }) => {
 
   // Detect Caps Lock
   const handleKeyDown = (e) => {
-    // Check if Caps Lock is on
-    if (e.getModifierState && e.getModifierState('CapsLock')) {
+    if (e.getModifierState && e.getModifierState("CapsLock")) {
       setCapsLockOn(true);
     } else {
       setCapsLockOn(false);
@@ -174,31 +198,10 @@ const Login = ({ onLoginSuccess }) => {
   };
 
   const handleKeyUp = (e) => {
-    // Check if Caps Lock is on
-    if (e.getModifierState && e.getModifierState('CapsLock')) {
+    if (e.getModifierState && e.getModifierState("CapsLock")) {
       setCapsLockOn(true);
     } else {
       setCapsLockOn(false);
-    }
-  };
-
-  const handleDemoLogin = async () => {
-    setIsLoading(true);
-    setError("");
-    try {
-      const response = await authService.login("engineer@example.com", "password123");
-      if (response.user && !isEngineer(response.user)) {
-        authService.clearAuth();
-        setError("Demo account does not have Engineer role.");
-        return;
-      }
-      if (onLoginSuccess && response.user) {
-        onLoginSuccess(response.user);
-      }
-    } catch (err) {
-      setError("Demo login failed: " + (err.response?.data?.message || err.message));
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -207,14 +210,17 @@ const Login = ({ onLoginSuccess }) => {
       {/* Animated background decorative elements */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute -top-40 -right-40 w-96 h-96 bg-red-500/10 rounded-full blur-3xl animate-pulse"></div>
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-red-600/10 rounded-full blur-3xl animate-pulse" style={{ animationDelay: '1s' }}></div>
+        <div
+          className="absolute -bottom-40 -left-40 w-96 h-96 bg-red-600/10 rounded-full blur-3xl animate-pulse"
+          style={{ animationDelay: "1s" }}
+        ></div>
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-red-500/5 rounded-full blur-3xl"></div>
       </div>
 
       {/* Grid pattern overlay */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#80808012_1px,transparent_1px),linear-gradient(to_bottom,#80808012_1px,transparent_1px)] bg-[size:24px_24px] opacity-40"></div>
 
-      <div className="w-full max-w-md relative z-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
+      <div className="w-full max-w-lg relative z-10 animate-in fade-in slide-in-from-bottom-4 duration-700">
         {/* Login Card with glassmorphism effect */}
         <div className="bg-white/95 backdrop-blur-xl rounded-3xl shadow-2xl border border-white/20 overflow-hidden relative">
           {/* Animated top accent bar */}
@@ -228,8 +234,8 @@ const Login = ({ onLoginSuccess }) => {
 
           <div className="p-8 sm:p-10 relative">
             {/* Header */}
-            <div className="text-center mb-10">
-              <div className="flex items-center justify-center gap-4 mb-8 group">
+            <div className="text-center mb-8">
+              <div className="flex items-center justify-center gap-4 mb-6 group">
                 <div className="relative">
                   <div className="absolute inset-0 bg-red-500/20 rounded-full blur-xl group-hover:blur-2xl transition-all duration-300"></div>
                   <img
@@ -245,18 +251,18 @@ const Login = ({ onLoginSuccess }) => {
                   <p className="text-sm text-gray-600 font-medium leading-tight mt-1">Capstone System</p>
                 </div>
               </div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-red-700 text-xs font-bold uppercase tracking-wider mb-4">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Engineer Role Demo</span>
-              </div>
-              <h2 className="text-4xl font-extrabold text-gray-900 mb-3 tracking-tight">
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-gray-900 mb-2 tracking-tight">
                 Welcome Back
               </h2>
-              <p className="text-gray-600 text-base">Sign in as a Supervising Engineer</p>
+              <p className="text-gray-600 text-sm sm:text-base">Sign in to your account to continue</p>
+              <div className="mt-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 border border-red-200 text-red-700 text-xs font-bold">
+                <Wrench className="w-3.5 h-3.5" />
+                <span>Engineer Role Demo</span>
+              </div>
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="space-y-5">
               {/* Error Message */}
               {error && !rateLimited.active && (
                 <div className="bg-gradient-to-r from-red-50 to-red-50/50 border-l-4 border-red-500 rounded-xl p-4 flex items-start gap-3 shadow-sm animate-in slide-in-from-top-2 duration-300">
@@ -275,10 +281,9 @@ const Login = ({ onLoginSuccess }) => {
                   <div className="flex items-center justify-center gap-2 flex-wrap text-amber-900">
                     <span className="text-sm font-semibold">Too many attempts. Please wait</span>
                     <div className="bg-gradient-to-r from-amber-600 to-amber-700 text-white px-4 py-1.5 rounded-full text-sm font-bold shadow-md ring-2 ring-amber-400/30 animate-pulse">
-                      {Math.floor(rateLimited.seconds / 60) > 0 
+                      {Math.floor(rateLimited.seconds / 60) > 0
                         ? `${Math.floor(rateLimited.seconds / 60)}m ${rateLimited.seconds % 60}s`
-                        : `${rateLimited.seconds}s`
-                      }
+                        : `${rateLimited.seconds}s`}
                     </div>
                     <span className="text-sm font-semibold">before trying again.</span>
                   </div>
@@ -288,7 +293,8 @@ const Login = ({ onLoginSuccess }) => {
                       style={{
                         width: `${Math.round(
                           ((rateLimited.totalSeconds - rateLimited.seconds) /
-                            Math.max(1, rateLimited.totalSeconds)) * 100
+                            Math.max(1, rateLimited.totalSeconds)) *
+                            100
                         )}%`,
                       }}
                     >
@@ -304,7 +310,7 @@ const Login = ({ onLoginSuccess }) => {
               )}
 
               {/* Email Input */}
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <label htmlFor="email" className="block text-sm font-bold text-gray-800 tracking-wide">
                   Email Address
                 </label>
@@ -327,7 +333,7 @@ const Login = ({ onLoginSuccess }) => {
               </div>
 
               {/* Password Input */}
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <label htmlFor="password" className="block text-sm font-bold text-gray-800 tracking-wide">
                   Password
                 </label>
@@ -371,12 +377,12 @@ const Login = ({ onLoginSuccess }) => {
               <button
                 type="submit"
                 disabled={isLoading || rateLimited.active}
-                className="group relative w-full bg-gradient-to-r from-red-500 via-red-600 to-red-700 hover:from-red-600 hover:via-red-700 hover:to-red-800 text-white font-bold py-4 px-6 rounded-xl transition-all duration-300 flex items-center justify-center gap-2.5 shadow-xl shadow-red-500/40 hover:shadow-2xl hover:shadow-red-600/50 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:shadow-xl disabled:hover:shadow-red-500/40 transform hover:-translate-y-1 disabled:hover:translate-y-0 overflow-hidden"
+                className="group relative w-full bg-gradient-to-r from-red-500 via-red-600 to-red-700 hover:from-red-600 hover:via-red-700 hover:to-red-800 text-white font-bold py-3.5 px-6 rounded-xl transition-all duration-300 flex items-center justify-center gap-2.5 shadow-xl shadow-red-500/40 hover:shadow-2xl hover:shadow-red-600/50 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:shadow-xl disabled:hover:shadow-red-500/40 transform hover:-translate-y-0.5 disabled:hover:translate-y-0 overflow-hidden"
               >
                 {/* Shimmer effect */}
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000"></div>
-                
-                {isLoading ? (
+
+                {isLoading && !instantLoadingRole ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin relative z-10" />
                     <span className="relative z-10">Signing in...</span>
@@ -390,28 +396,67 @@ const Login = ({ onLoginSuccess }) => {
               </button>
             </form>
 
-            {/* Demo Login Button */}
-            <div className="mt-8 relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-200"></div>
+            {/* Instant Login Section (Quick Access) */}
+            <div className="mt-6">
+              {/* Subtle separator */}
+              <div className="relative my-5">
+                <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                  <div className="w-full border-t border-gray-200" />
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-white px-3 py-1 rounded-full text-xs font-semibold text-gray-500 border border-gray-200 shadow-sm flex items-center gap-1.5">
+                    <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                    <span>Quick Access &bull; Instant Login</span>
+                  </span>
+                </div>
               </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white text-gray-500 font-medium tracking-wide">OR</span>
+
+              {/* Instant Login Role Buttons Grid */}
+              <div className="grid grid-cols-1 gap-2.5">
+                {INSTANT_LOGIN_ROLES.map((role) => {
+                  const Icon = role.icon;
+                  const isCurrentRoleLoading = instantLoadingRole === role.id;
+                  return (
+                    <button
+                      key={role.id}
+                      type="button"
+                      onClick={() => handleInstantLogin(role)}
+                      disabled={isLoading || rateLimited.active}
+                      aria-label={role.actionLabel}
+                      className="group relative flex items-center justify-between p-2.5 sm:p-3 rounded-xl border border-gray-200 bg-gray-50/60 hover:bg-white hover:border-red-300 hover:shadow-md transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-red-500/20 disabled:opacity-50 disabled:cursor-not-allowed text-left"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors duration-200 ${
+                            isCurrentRoleLoading
+                              ? "bg-red-100 text-red-600"
+                              : "bg-white border border-gray-200 text-gray-600 group-hover:bg-red-50 group-hover:text-red-600 group-hover:border-red-200"
+                          }`}
+                        >
+                          {isCurrentRoleLoading ? (
+                            <Loader2 className="w-4 h-4 animate-spin text-red-600" />
+                          ) : (
+                            <Icon className="w-4 h-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-bold text-gray-800 group-hover:text-red-600 transition-colors truncate">
+                            {role.roleName}
+                          </div>
+                          <div className="text-[10px] text-gray-500 font-medium truncate">
+                            {role.actionLabel}
+                          </div>
+                        </div>
+                      </div>
+                      <ChevronRight className="w-3.5 h-3.5 text-gray-400 group-hover:text-red-600 group-hover:translate-x-0.5 transition-all flex-shrink-0 ml-1" />
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleDemoLogin}
-              disabled={isLoading || rateLimited.active}
-              className="mt-6 w-full bg-red-50/70 border-2 border-red-200 hover:border-red-400 hover:bg-red-50 text-red-700 font-bold py-3.5 px-4 rounded-xl transition-all duration-200 flex items-center justify-center gap-2 shadow-sm disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <ShieldCheck className="w-5 h-5" />
-              <span>Launch Engineer Demo (Senior 3)</span>
-            </button>
-
             {/* Footer */}
-            <div className="mt-8 pt-6 border-t border-gray-200/60 text-center">
+            <div className="mt-8 pt-6 border-t border-gray-200/60 text-center space-y-3">
               <p className="text-sm text-gray-600">
                 Don't have an account?{" "}
                 <span className="text-red-600 font-semibold cursor-default hover:text-red-700 transition-colors">
@@ -438,6 +483,3 @@ const Login = ({ onLoginSuccess }) => {
 };
 
 export default Login;
-
-// Note: This component now passes dynamic user data to the Dashboard
-// No more hardcoded fallback values

@@ -483,7 +483,7 @@ const EngineerDashboard = ({ user = null, currentUserId = null, setCurrentPage }
             <AlertTriangle size={20} />
           </div>
           <div className="eng-kpi-body">
-            <span className="eng-kpi-label">Teams with Missing</span>
+            <span className="eng-kpi-label">Teams with Missing Tasks</span>
             <span className="eng-kpi-value">{loading ? "—" : teamsWithMissing}</span>
             <span className="eng-kpi-hint">
               {loading ? "Loading..." : `${totalMissing} total overdue unsubmitted`}

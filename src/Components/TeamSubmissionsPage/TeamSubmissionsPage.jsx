@@ -1,14 +1,14 @@
 import { useState, useEffect } from "react"
-import { FileText, Loader2, Send, Check, X, Users, BookOpen, Search, MessageSquare, Filter } from "lucide-react"
+import { FileText, Loader2, Send, Check, X, Users, BookOpen, Search, MessageSquare, Filter, Pencil, RotateCcw } from "lucide-react"
 import { useNotification } from "../../contexts/NotificationContext"
 import { API_BASE_URL, isDevelopment } from '../../config/apiConfig.js'
 import { axiosInstance } from '../../utils/authService'
 import { isEngineer, isReviewer } from "../../utils/roleUtils"
-import { format, parseISO } from "date-fns"
 import { getTaskAssignmentType } from "../../utils/taskFiltering"
 import TaskDetailsDialog from "../TaskDetailsDialog/TaskDetailsDialog"
+import { formatCairoDateTime } from "../../utils/dateTime"
 
-const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage = null }) => {
+const TeamSubmissionsPage = ({ user = null, currentUserId = null }) => {
   const [loading, setLoading] = useState(true)
   const [submissions, setSubmissions] = useState([])
   const [tasks, setTasks] = useState([])
@@ -20,6 +20,11 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
   const [showFeedbackModal, setShowFeedbackModal] = useState(false)
   const [showRejectConfirm, setShowRejectConfirm] = useState(false)
   const [submissionToReject, setSubmissionToReject] = useState(null)
+  const [rejectFeedback, setRejectFeedback] = useState("")
+  const [showEditDecisionModal, setShowEditDecisionModal] = useState(false)
+  const [submissionToEdit, setSubmissionToEdit] = useState(null)
+  const [editDecisionStatus, setEditDecisionStatus] = useState("completed")
+  const [editDecisionFeedback, setEditDecisionFeedback] = useState("")
   const [selectedTaskDetails, setSelectedTaskDetails] = useState(null)
   const [filterGrade, setFilterGrade] = useState("")
   const [filterTask, setFilterTask] = useState("")
@@ -169,8 +174,7 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
   const formatDate = (dateString) => {
     if (!dateString) return "N/A"
     try {
-      const date = parseISO(dateString)
-      return format(date, "MMM dd, yyyy hh:mm a")
+      return formatCairoDateTime(dateString)
     } catch {
       return "Invalid date"
     }
@@ -210,7 +214,7 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
       await axiosInstance.post(`/TaskSubmissions/${submissionId}/review`, {
         Feedback: null
       })
-      showSuccess("Marked Completed", "Submission has been marked as completed!")
+      showSuccess("Marked Completed", "Submission has been accepted and marked as completed!")
       await fetchData()
     } catch (err) {
       if (isDevelopment() === 'development') {
@@ -222,9 +226,100 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
     }
   }
 
-  const handleReject = (submissionId) => {
-    setSubmissionToReject(submissionId)
+  const handleOpenReject = (submission) => {
+    setSubmissionToReject(submission)
+    setRejectFeedback(submission.feedback || "")
     setShowRejectConfirm(true)
+  }
+
+  const confirmReject = async () => {
+    if (!submissionToReject) return
+    const submissionId = submissionToReject.taskSubmissionId || submissionToReject
+    setSubmitting(true)
+    try {
+      await axiosInstance.post(`/TaskSubmissions/${submissionId}/reject`, {
+        Feedback: rejectFeedback || null
+      })
+      showSuccess("Rejected", "Submission rejected. Resubmission is now open for the team leader.")
+      await fetchData()
+    } catch (err) {
+      if (isDevelopment() === 'development') {
+        console.error("Error rejecting:", err)
+      }
+      showError("Failed to reject submission")
+    } finally {
+      setSubmitting(false)
+      setShowRejectConfirm(false)
+      setSubmissionToReject(null)
+      setRejectFeedback("")
+    }
+  }
+
+  const cancelReject = () => {
+    setShowRejectConfirm(false)
+    setSubmissionToReject(null)
+    setRejectFeedback("")
+  }
+
+  const handleOpenEditDecision = (submission) => {
+    setSubmissionToEdit(submission)
+    if (submission.statusId === 12 || submission.statusId === 13) {
+      setEditDecisionStatus("completed")
+    } else if (submission.statusId === 6) {
+      setEditDecisionStatus("rejected")
+    } else {
+      setEditDecisionStatus("submitted")
+    }
+    setEditDecisionFeedback(submission.feedback || "")
+    setShowEditDecisionModal(true)
+  }
+
+  const handleSaveEditDecision = async () => {
+    if (!submissionToEdit) return
+    setSubmitting(true)
+    try {
+      const submissionId = submissionToEdit.taskSubmissionId
+
+      if (editDecisionStatus === "completed") {
+        await axiosInstance.post(`/TaskSubmissions/${submissionId}/review`, {
+          Feedback: editDecisionFeedback || null,
+        })
+        showSuccess("Decision Updated", "Submission has been accepted and marked as completed!")
+      } else if (editDecisionStatus === "rejected") {
+        await axiosInstance.post(`/TaskSubmissions/${submissionId}/reject`, {
+          Feedback: editDecisionFeedback || null,
+        })
+        showSuccess("Decision Updated", "Submission has been rejected. Resubmission is open for the team leader.")
+      } else {
+        const isLate = submissionToEdit.statusId === 13 ||
+                       submissionToEdit.statusId === 11 ||
+                       submissionToEdit.resubmissionStatusId === 100
+        const targetStatus = isLate ? 11 : 10
+        await axiosInstance.put(`/TaskSubmissions/${submissionId}/status`, {
+          statusId: targetStatus,
+          Feedback: editDecisionFeedback || null,
+        })
+        showSuccess("Decision Updated", "Submission has been reverted to Submitted (Pending Review).")
+      }
+
+      setShowEditDecisionModal(false)
+      setSubmissionToEdit(null)
+      setEditDecisionFeedback("")
+      await fetchData()
+    } catch (err) {
+      if (isDevelopment() === 'development') {
+        console.error("Error updating decision:", err)
+      }
+      showError(err.response?.data?.message || "Failed to update decision")
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const cancelEditDecision = () => {
+    setShowEditDecisionModal(false)
+    setSubmissionToEdit(null)
+    setEditDecisionFeedback("")
   }
 
   const handleOpenTaskDetails = (submission) => {
@@ -257,30 +352,6 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
       note: submission.note || submission.Note || "",
       feedback: submission.feedback || submission.Feedback || "",
     })
-  }
-
-  const confirmReject = async () => {
-    if (!submissionToReject) return
-    setSubmitting(true)
-    try {
-      await axiosInstance.post(`/TaskSubmissions/${submissionToReject}/reject`)
-      showSuccess("Rejected", "Submission has been rejected!")
-      await fetchData()
-    } catch (err) {
-      if (isDevelopment() === 'development') {
-        console.error("Error rejecting:", err)
-      }
-      showError("Failed to reject submission")
-    } finally {
-      setSubmitting(false)
-      setShowRejectConfirm(false)
-      setSubmissionToReject(null)
-    }
-  }
-
-  const cancelReject = () => {
-    setShowRejectConfirm(false)
-    setSubmissionToReject(null)
   }
 
   const getAvailableTeams = () => {
@@ -320,7 +391,7 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
   }
 
   return (
-    <div className="flex-1 p-6 bg-gray-100 min-w-0 overflow-x-hidden animate-fadeIn">
+    <div className="team-submissions-page flex-1 p-6 bg-gray-100 min-w-0 overflow-x-hidden animate-fadeIn">
       <div className="mb-8 animate-fadeInDown">
         <h1 className="text-2xl font-bold text-gray-800 mb-2">Teams Submissions</h1>
         <p className="text-gray-600">
@@ -446,6 +517,11 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
               <tbody className="divide-y divide-gray-200">
                 {getFilteredSubmissions().map(submission => {
                   const statusInfo = getStatusInfo(submission.statusId)
+                  const resubmissionLabel = submission.isResubmitted || [99, 100].includes(Number(submission.resubmissionStatusId))
+                    ? (Number(submission.resubmissionStatusId) === 100 ? "Resubmitted Late" : "Resubmitted")
+                    : null
+                  const isSubmitted = submission.statusId === 10 || submission.statusId === 11
+
                   return (
                     <tr key={submission.taskSubmissionId} className="hover:bg-gray-50">
                       <td className="px-4 py-3">
@@ -484,47 +560,81 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
                       <td className="px-4 py-3 text-sm text-gray-700">{submission.teamLeaderName || "N/A"}</td>
                       <td className="px-4 py-3 text-sm text-gray-600">{formatDate(submission.createdAt)}</td>
                       <td className="px-4 py-3">
-                        <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${statusInfo.bg} ${statusInfo.color}`}>
-                          {statusInfo.label}
-                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          <span className={`inline-flex px-2 py-1 rounded-full text-xs font-medium ${statusInfo.bg} ${statusInfo.color}`}>
+                            {statusInfo.label}
+                          </span>
+                          {resubmissionLabel && (
+                            <span className="inline-flex px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">
+                              {resubmissionLabel}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3">
                         {submission.feedback ? (
-                          <span className="text-emerald-500">
+                          <span className="text-emerald-500" title={`Feedback: ${submission.feedback}`}>
                             <MessageSquare className="w-4 h-4" />
                           </span>
                         ) : (
-                          <span className="text-gray-300">
+                          <span className="text-gray-300" title="No feedback provided">
                             <MessageSquare className="w-4 h-4" />
                           </span>
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 whitespace-nowrap">
+                          {/* Feedback button */}
                           <button
-                            className="p-2 rounded-md bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors"
+                            className="p-1.5 rounded-md bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors"
                             onClick={() => handleOpenFeedback(submission)}
-                            title="View/Add Feedback"
+                            title="View / Add Feedback"
                           >
                             <MessageSquare className="w-4 h-4" />
                           </button>
-                          {(submission.statusId === 10 || submission.statusId === 11) && (
+
+                          {/* When Submitted (Pending Review): show Accept, Reject, and Edit Decision */}
+                          {isSubmitted && (
                             <>
                               <button
-                                className="p-2 rounded-md bg-emerald-100 text-emerald-600 hover:bg-emerald-200 transition-colors"
+                                className="p-1.5 rounded-md bg-emerald-100 text-emerald-600 hover:bg-emerald-200 transition-colors"
                                 onClick={() => handleMarkCompleted(submission.taskSubmissionId)}
-                                title="Mark as Completed"
+                                title="Accept / Mark as Completed"
+                                disabled={submitting}
                               >
                                 <Check className="w-4 h-4" />
                               </button>
                               <button
-                                className="p-2 rounded-md bg-red-100 text-red-600 hover:bg-red-200 transition-colors"
-                                onClick={() => handleReject(submission.taskSubmissionId)}
+                                className="p-1.5 rounded-md bg-red-100 text-red-600 hover:bg-red-200 transition-colors"
+                                onClick={() => handleOpenReject(submission)}
                                 title="Reject"
+                                disabled={submitting}
                               >
                                 <X className="w-4 h-4" />
                               </button>
+                              <button
+                                className="p-1.5 rounded-md bg-purple-100 text-purple-700 hover:bg-purple-200 transition-colors flex items-center gap-1 text-xs font-medium"
+                                onClick={() => handleOpenEditDecision(submission)}
+                                title="Edit Decision"
+                                disabled={submitting}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>Edit Decision</span>
+                              </button>
                             </>
+                          )}
+
+                          {/* When Accepted (Completed), Rejected, or other: show Edit Decision ONLY (Reject & Redo are inside the Edit Decision modal) */}
+                          {!isSubmitted && (
+                            <button
+                              className="p-1.5 rounded-md bg-purple-100 text-purple-700 hover:bg-purple-200 transition-colors flex items-center gap-1 text-xs font-medium"
+                              onClick={() => handleOpenEditDecision(submission)}
+                              title="Edit Decision"
+                              disabled={submitting}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>Edit Decision</span>
+                            </button>
                           )}
                         </div>
                       </td>
@@ -537,7 +647,7 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
         )}
       </div>
 
-      {/* Modal */}
+      {/* Task Details Modal */}
       <TaskDetailsDialog
         isOpen={Boolean(selectedTaskDetails)}
         task={selectedTaskDetails}
@@ -545,8 +655,9 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
         showTaskId={false}
       />
 
+      {/* Feedback Modal */}
       {showFeedbackModal && selectedSubmission && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 animate-fadeIn">
           <div className="bg-white rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
             <div className="flex items-center justify-between p-6 border-b border-gray-200">
               <h2 className="text-xl font-semibold text-gray-800">Submission Feedback</h2>
@@ -641,22 +752,40 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
         </div>
       )}
 
-      {/* Reject Confirmation Dialog */}
-      {showRejectConfirm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+      {/* Reject Confirmation Dialog with Feedback */}
+      {showRejectConfirm && submissionToReject && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 animate-fadeIn">
           <div className="bg-white rounded-xl w-full max-w-md shadow-2xl">
-            <div className="p-6 text-center">
-              <div className="w-16 h-16 mx-auto mb-4 rounded-full bg-red-100 flex items-center justify-center">
-                <X className="w-8 h-8 text-red-600" />
+            <div className="p-6">
+              <div className="w-14 h-14 mx-auto mb-3 rounded-full bg-red-100 flex items-center justify-center">
+                <X className="w-7 h-7 text-red-600" />
               </div>
-              <h3 className="text-xl font-semibold text-gray-800 mb-2">Reject Submission</h3>
-              <p className="text-gray-600">
-                Are you sure you want to reject this submission? This action cannot be undone.
+              <h3 className="text-xl font-semibold text-gray-800 text-center mb-1">
+                Reject Submission
+              </h3>
+              <p className="text-sm text-gray-600 text-center mb-4">
+                The submission will be marked as Rejected and resubmission will be opened automatically for the team leader. You can edit this decision later at any time.
               </p>
+
+              <div className="bg-gray-50 p-3 rounded-lg text-xs space-y-1 text-gray-600 mb-4">
+                <div><strong>Team:</strong> {getTeamName(submissionToReject.teamId)}</div>
+                <div><strong>Task:</strong> {getTaskName(submissionToReject.taskId)}</div>
+              </div>
+
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Feedback for Team (Reason for Rejection):
+              </label>
+              <textarea
+                value={rejectFeedback}
+                onChange={(e) => setRejectFeedback(e.target.value)}
+                placeholder="Explain what needs to be improved or corrected..."
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                rows={3}
+              />
             </div>
-            <div className="flex gap-3 p-6 border-t border-gray-200">
+            <div className="flex gap-3 p-4 bg-gray-50 rounded-b-xl border-t border-gray-200">
               <button
-                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-sm font-medium"
+                className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-white transition-colors text-sm font-medium"
                 onClick={cancelReject}
                 disabled={submitting}
               >
@@ -675,7 +804,7 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
                 ) : (
                   <>
                     <X className="w-4 h-4" />
-                    Reject
+                    Confirm Reject
                   </>
                 )}
               </button>
@@ -683,9 +812,177 @@ const TeamSubmissionsPage = ({ user = null, currentUserId = null, setCurrentPage
           </div>
         </div>
       )}
-      </div>
-    )
-  }
+
+      {/* Edit Decision Modal */}
+      {showEditDecisionModal && submissionToEdit && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 animate-fadeIn">
+          <div className="bg-white rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-center justify-between p-6 border-b border-gray-200">
+              <div>
+                <h2 className="text-xl font-semibold text-gray-800">Edit Submission Decision</h2>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Change acceptance or rejection decision and update feedback
+                </p>
+              </div>
+              <button
+                onClick={cancelEditDecision}
+                className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              {/* Submission details */}
+              <div className="bg-gray-50 p-4 rounded-lg space-y-2 text-sm">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Team:</span>
+                  <span className="font-semibold text-gray-800">{getTeamName(submissionToEdit.teamId)}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Task:</span>
+                  <span className="font-medium text-gray-800">{getTaskName(submissionToEdit.taskId)}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Current Status:</span>
+                  <span className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${getStatusInfo(submissionToEdit.statusId).bg} ${getStatusInfo(submissionToEdit.statusId).color}`}>
+                    {getStatusInfo(submissionToEdit.statusId).label}
+                  </span>
+                </div>
+              </div>
+
+              {/* Decision Selector */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  Select Decision:
+                </label>
+                <div className="grid grid-cols-1 gap-2.5">
+                  <label
+                    className={`flex items-start gap-3 p-3.5 border rounded-lg cursor-pointer transition-all ${
+                      editDecisionStatus === "completed"
+                        ? "border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-200"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="decisionStatus"
+                      value="completed"
+                      checked={editDecisionStatus === "completed"}
+                      onChange={(e) => setEditDecisionStatus(e.target.value)}
+                      className="mt-1 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <div className="flex-1">
+                      <div className="text-sm font-semibold text-emerald-900 flex items-center gap-1.5">
+                        <Check className="w-4 h-4 text-emerald-600" />
+                        Accept / Mark as Completed
+                      </div>
+                      <div className="text-xs text-gray-500 mt-0.5">
+                        Approve this submission. Resubmission will be closed.
+                      </div>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`flex items-start gap-3 p-3.5 border rounded-lg cursor-pointer transition-all ${
+                      editDecisionStatus === "rejected"
+                        ? "border-red-500 bg-red-50/50 ring-2 ring-red-200"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="decisionStatus"
+                      value="rejected"
+                      checked={editDecisionStatus === "rejected"}
+                      onChange={(e) => setEditDecisionStatus(e.target.value)}
+                      className="mt-1 text-red-600 focus:ring-red-500"
+                    />
+                    <div className="flex-1">
+                      <div className="text-sm font-semibold text-red-900 flex items-center gap-1.5">
+                        <X className="w-4 h-4 text-red-600" />
+                        Reject Submission
+                      </div>
+                      <div className="text-xs text-gray-500 mt-0.5">
+                        Reject this work. Resubmission will be opened automatically for the team leader.
+                      </div>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`flex items-start gap-3 p-3.5 border rounded-lg cursor-pointer transition-all ${
+                      editDecisionStatus === "submitted"
+                        ? "border-amber-500 bg-amber-50/50 ring-2 ring-amber-200"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="decisionStatus"
+                      value="submitted"
+                      checked={editDecisionStatus === "submitted"}
+                      onChange={(e) => setEditDecisionStatus(e.target.value)}
+                      className="mt-1 text-amber-600 focus:ring-amber-500"
+                    />
+                    <div className="flex-1">
+                      <div className="text-sm font-semibold text-amber-900 flex items-center gap-1.5">
+                        <RotateCcw className="w-4 h-4 text-amber-600" />
+                        Revert to Submitted (Pending Review)
+                      </div>
+                      <div className="text-xs text-gray-500 mt-0.5">
+                        Undo previous acceptance/rejection and return to review queue.
+                      </div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {/* Feedback Field */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+                  Review Feedback / Comments:
+                </label>
+                <textarea
+                  value={editDecisionFeedback}
+                  onChange={(e) => setEditDecisionFeedback(e.target.value)}
+                  placeholder="Enter feedback or notes for the team..."
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                  rows={4}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 p-5 bg-gray-50 rounded-b-xl border-t border-gray-200">
+              <button
+                className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-white transition-colors text-sm font-medium"
+                onClick={cancelEditDecision}
+                disabled={submitting}
+              >
+                Cancel
+              </button>
+              <button
+                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium flex items-center gap-2"
+                onClick={handleSaveEditDecision}
+                disabled={submitting}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Saving Decision...
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4" />
+                    Save Decision
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default TeamSubmissionsPage
-

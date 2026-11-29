@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { axiosInstance } from "../../utils/authService"
-import { ArrowLeft, BarChart3, ChevronLeft, ChevronRight, ClipboardList, FileText, CheckSquare, Pencil, Plus, Save, User, X } from "lucide-react"
+import { ArrowLeft, BarChart3, ChevronLeft, ChevronRight, ClipboardList, FileText, CheckSquare, Trello, Pencil, Plus, Save, User, X } from "lucide-react"
 import "./TeamProfile.css"
 import "../TeamsOverviewPage/ViewTasks.css"
 import { getTeamSupervisors } from "../../utils/teamSupervisor"
 import {
+  canAccessPage,
   isBoard,
   isCapstoneLead,
   isEngineer,
@@ -19,8 +20,9 @@ import TeamRosterSections from "./TeamRosterSections"
 import TeamReportsTab from "./TeamReportsTab"
 import TeamTasksTab from "./TeamTasksTab"
 import TeamProgressTab from "./TeamProgressTab"
+import InternalTasksBoard from "../InternalTasks/InternalTasksBoard"
 
-const VALID_TABS = ["profile", "reports", "tasks", "progress"]
+const VALID_TABS = ["profile", "reports", "tasks", "progress", "internal-tasks"]
 
 const TeamProfile = ({
   teamId,
@@ -31,6 +33,8 @@ const TeamProfile = ({
   onBack,
   orderedTeams = [],
   onNavigateTeam = null,
+  setSelectedTask,
+  setSelectedPhase,
 }) => {
   const [loading, setLoading] = useState(true)
   const [team, setTeam] = useState(null)
@@ -50,6 +54,7 @@ const TeamProfile = ({
   })
 
   const [localTab, setLocalTab] = useState("profile")
+  const canViewInternalTasks = canAccessPage(user, "internal-tasks")
 
   // Lazy-loaded & cached tab datasets per teamId
   const [reports, setReports] = useState([])
@@ -77,11 +82,21 @@ const TeamProfile = ({
   const rawActiveTab = controlledTab ?? localTab
   const activeTab = useMemo(() => {
     if (!VALID_TABS.includes(rawActiveTab)) return "profile"
+    if (rawActiveTab === "internal-tasks" && !canViewInternalTasks) return "profile"
     return rawActiveTab
-  }, [rawActiveTab])
+  }, [rawActiveTab, canViewInternalTasks])
+
+  // Redirect unauthorized internal-tasks URL back to profile tab
+  useEffect(() => {
+    if (rawActiveTab === "internal-tasks" && !canViewInternalTasks) {
+      if (onTabChange) onTabChange("profile", { replace: true })
+      else setLocalTab("profile")
+    }
+  }, [rawActiveTab, canViewInternalTasks, onTabChange])
 
   const handleSelectTab = (nextTab) => {
     if (!VALID_TABS.includes(nextTab)) return
+    if (nextTab === "internal-tasks" && !canViewInternalTasks) return
     if (onTabChange) onTabChange(nextTab)
     else setLocalTab(nextTab)
   }
@@ -389,6 +404,34 @@ const TeamProfile = ({
     })
   }, [team, members, tasks, submissions])
 
+  const internalTasksInitialTeam = useMemo(() => {
+    if (!team) return null
+    return {
+      id: team.id,
+      name: team.teamName,
+      teamName: team.teamName,
+      projectName: project?.nameEn || team.teamName,
+      classId: team.classId,
+      className: team.className,
+      gradeId: team.gradeId,
+      gradeName: team.gradeName,
+      supervisorAccountId: team.supervisorAccountId,
+      supervisorName: team.supervisorName,
+      teamLeaderAccountId: team.teamLeaderAccountId,
+      teamLeaderName: team.teamLeaderName,
+      members: members.map((m) => ({
+        id: m.id,
+        fullName: m.fullName,
+        email: m.email,
+        isLeader: String(m.id) === String(team.teamLeaderAccountId),
+        role:
+          String(m.id) === String(team.teamLeaderAccountId)
+            ? "Team Leader"
+            : m.role || "Team Member",
+      })),
+    }
+  }, [team, project, members])
+
   const cancelEdit = () => {
     setEditForm({
       teamName: team?.teamName || "",
@@ -469,11 +512,6 @@ const TeamProfile = ({
         `/TaskSubmissions/${submissionId}/review`,
         trimmedFeedback ? { Feedback: trimmedFeedback } : {}
       )
-      if (trimmedFeedback) {
-        await axiosInstance.post(`/TaskSubmissions/${submissionId}/feedback`, {
-          Feedback: trimmedFeedback,
-        }).catch(() => {})
-      }
       const isLate =
         res.data?.isCompletedLate ??
         Number(currentSub?.statusId) === STATUS_CONSTANTS.TASK_SUBMITTED_LATE
@@ -508,9 +546,6 @@ const TeamProfile = ({
     }
     try {
       await axiosInstance.post(`/TaskSubmissions/${submissionId}/reject`, {
-        Feedback: trimmedFeedback,
-      })
-      await axiosInstance.post(`/TaskSubmissions/${submissionId}/feedback`, {
         Feedback: trimmedFeedback,
       })
       setSubmissions((prev) =>
@@ -602,6 +637,9 @@ const TeamProfile = ({
     { id: "reports", label: "Team Reports", icon: FileText },
     { id: "tasks", label: "Team Tasks", icon: CheckSquare },
     { id: "progress", label: "Team Progress", icon: BarChart3 },
+    ...(canViewInternalTasks
+      ? [{ id: "internal-tasks", label: "Internal Tasks", icon: Trello }]
+      : []),
   ]
 
   return (
@@ -909,6 +947,21 @@ const TeamProfile = ({
                   loading={tasksLoading}
                 />
               )}
+            </div>
+          )}
+
+          {activeTab === "internal-tasks" && canViewInternalTasks && (
+            <div className="profile-tab-panel">
+              <InternalTasksBoard
+                key={String(team.id)}
+                user={user}
+                teamId={String(team.id)}
+                initialTeam={internalTasksInitialTeam}
+                setCurrentPage={setCurrentPage}
+                setSelectedTask={setSelectedTask}
+                setSelectedPhase={setSelectedPhase}
+                embedded
+              />
             </div>
           )}
         </>

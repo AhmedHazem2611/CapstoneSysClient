@@ -17,7 +17,7 @@
 
 /* Header section */
 .header-section {
-  margin-bottom: 16px;
+  margin-bottom: 24px;
   animation: slideInFromTop 0.4s ease-out;
 }
 
@@ -292,37 +292,7 @@
 
 
 
-/* Skip to top button */
-.skip-to-top {
-  position: fixed;
-  bottom: 20px;
-  right: 20px;
-  width: 50px;
-  height: 50px;
-  background: #e53e3e;
-  color: white;
-  border: none;
-  border-radius: 50%;
-  font-size: 20px;
-  cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  transition: all 0.3s ease;
-  z-index: 1000;
-  opacity: 0;
-  transform: translateY(20px);
-  animation: fadeInUp 0.5s ease-out 2s forwards;
-}
 
-.skip-to-top:hover {
-  background: #dc2626;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
-}
-
-.skip-to-top:focus {
-  outline: 2px solid #667eea;
-  outline-offset: 2px;
-}
 
 /* Component-specific loading states */
 .time-manager-loader {
@@ -399,14 +369,6 @@
   .left-column {
     gap: 8px;
   }
-
-  .skip-to-top {
-    width: 45px;
-    height: 45px;
-    font-size: 18px;
-    bottom: 15px;
-    right: 15px;
-  }
 }
 
 @media (max-width: 480px) {
@@ -448,8 +410,7 @@
   .dashboard-card,
   .retry-button,
   .loading-spinner,
-  .dashboard-header h2,
-  .skip-to-top {
+  .dashboard-header h2 {
     animation: none;
     transition: none;
   }
@@ -460,8 +421,7 @@
   }
 
   .dashboard-card:hover,
-  .retry-button:hover,
-  .skip-to-top:hover {
+  .retry-button:hover {
     transform: none;
   }
 }
@@ -478,11 +438,6 @@
 
   .dashboard-card {
     border: 2px solid #000;
-  }
-
-  .skip-to-top {
-    background: #000;
-    border: 2px solid #fff;
   }
 }
 
@@ -627,8 +582,7 @@
   }
 
   .loading-spinner,
-  .retry-button,
-  .skip-to-top {
+  .retry-button {
     display: none;
   }
 }

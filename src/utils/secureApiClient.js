@@ -17,15 +17,19 @@ const secureApiClient = axios.create({
   timeout: API_CONFIG.API_TIMEOUT || 10000,
 });
 
-// Request interceptor - add security headers
+// Request interceptor - add security headers and auth token
 secureApiClient.interceptors.request.use(
   (config) => {
-    // Add security headers
     config.headers['X-Requested-With'] = 'XMLHttpRequest';
+    
+    let token = localStorage.getItem('accessToken') || localStorage.getItem('token');
+    if (token) {
+      token = token.trim().replace(/^Bearer\s+/i, '').replace(/^"|"$/g, '');
+      config.headers['Authorization'] = `Bearer ${token}`;
+    }
     
     // Remove sensitive information from URLs in production
     if (!API_CONFIG.DEBUG) {
-      // Log only generic information
       console.log('API Request initiated');
     } else {
       console.log('API Request:', config.method?.toUpperCase(), config.url);

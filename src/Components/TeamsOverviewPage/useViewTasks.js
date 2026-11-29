@@ -281,7 +281,7 @@ export const useViewTasks = ({
           }
         }
       } catch (error) {
-        if (isDevelopment()) {
+        if (isDevelopment() === "development") {
           console.error("Error extracting teams list:", error)
         }
         teamsList = []
@@ -342,7 +342,7 @@ export const useViewTasks = ({
           assignedClassId: a.assignedClassId ?? a.AssignedClassId,
         }))
       } catch {
-        if (isDevelopment()) {
+        if (isDevelopment() === "development") {
           console.warn("Assignments processing failed or not available")
         }
       }
@@ -369,7 +369,7 @@ export const useViewTasks = ({
       setTeams(normalizedTeams)
       setReports(normalizedReports)
     } catch (e) {
-      if (isDevelopment()) {
+      if (isDevelopment() === "development") {
         console.error("Failed to load data", e)
       }
     } finally {
@@ -624,11 +624,6 @@ export const useViewTasks = ({
         `/TaskSubmissions/${submissionId}/review`,
         trimmedFeedback ? { Feedback: trimmedFeedback } : {}
       )
-      if (trimmedFeedback) {
-        await axiosInstance.post(`/TaskSubmissions/${submissionId}/feedback`, {
-          Feedback: trimmedFeedback,
-        }).catch(() => {})
-      }
       const isLate = res.data?.isCompletedLate ?? (Number(currentSub?.statusId) === STATUS_CONSTANTS.TASK_SUBMITTED_LATE)
       const targetStatusId = isLate ? STATUS_CONSTANTS.TASK_COMPLETED_LATE : STATUS_CONSTANTS.TASK_COMPLETED
 
@@ -648,7 +643,7 @@ export const useViewTasks = ({
       showSuccess("Task Completed", "Task marked as completed!")
       return true
     } catch (e) {
-      if (isDevelopment()) {
+      if (isDevelopment() === "development") {
         console.error("Failed to mark completed", e)
       }
       showError("Review Failed", e.response?.data?.message || "Failed to mark task as completed")
@@ -671,9 +666,6 @@ export const useViewTasks = ({
       }
 
       await axiosInstance.post(`/TaskSubmissions/${submissionId}/reject`, {
-        Feedback: trimmedFeedback,
-      })
-      await axiosInstance.post(`/TaskSubmissions/${submissionId}/feedback`, {
         Feedback: trimmedFeedback,
       })
 

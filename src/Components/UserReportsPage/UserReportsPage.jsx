@@ -4,7 +4,7 @@ import { axiosInstance } from "../../utils/authService";
 import { isEngineer, isStaffAdmin, isSuperAdmin, isBoard, isCapstoneLead } from "../../utils/roleUtils";
 import { useNotification } from "../../contexts/NotificationContext";
 import { STATUS_CONSTANTS } from "../../utils/statusConstants";
-import { parseISO, format, addHours } from "date-fns";
+import { formatCairoDateTime as formatApiCairoDateTime } from "../../utils/dateTime";
 import "./UserReportsPage.css";
 
 const UserReportsPage = ({ user = null, currentUserId = null }) => {
@@ -21,17 +21,8 @@ const UserReportsPage = ({ user = null, currentUserId = null }) => {
 
   const canAccess = isEngineer(user) || isSuperAdmin(user) || isStaffAdmin(user) || isBoard(user) || isCapstoneLead(user);
 
-  // Cairo timezone helpers (UTC+3)
-  const CAIRO_TIMEZONE_OFFSET = 3;
   const formatCairoDateTime = (dateString) => {
-    if (!dateString) return "N/A";
-    try {
-      const utcDate = parseISO(dateString);
-      const cairoTime = addHours(utcDate, CAIRO_TIMEZONE_OFFSET);
-      return format(cairoTime, "MMM dd, yyyy hh:mm a");
-    } catch {
-      return "N/A";
-    }
+    return dateString ? formatApiCairoDateTime(dateString) : "N/A";
   };
 
   useEffect(() => {
@@ -57,6 +48,7 @@ const UserReportsPage = ({ user = null, currentUserId = null }) => {
           content: r.reportMessage ?? r.ReportMessage ?? "",
           submitterAccountId: r.submitterAccountId ?? r.SubmitterAccountId,
           authorName: r.submitterAccount?.fullNameEn ?? r.submitterAccount?.fullNameAr ?? r.SubmitterName ?? "Unknown",
+          teamName: r.teamName ?? r.TeamName ?? null,
           // server may not provide class/grade; we will enrich below using teamMembers
           classId: r.classId ?? r.ClassId ?? null,
           gradeId: r.gradeId ?? r.GradeId ?? null,
@@ -79,6 +71,8 @@ const UserReportsPage = ({ user = null, currentUserId = null }) => {
         const listTM = Array.isArray(rawTM) ? rawTM : (rawTM?.$values || []);
         const normalizedTM = listTM.map(tm => ({
           accountId: tm.teamMemberAccountId ?? tm.TeamMemberAccountId,
+          teamId: tm.teamId ?? tm.TeamId,
+          teamName: tm.teamName ?? tm.TeamName ?? null,
           classId: tm.classId ?? tm.ClassId,
           gradeId: tm.gradeId ?? tm.GradeId,
           memberName: tm.memberName ?? tm.MemberName ?? null,
@@ -115,6 +109,7 @@ const UserReportsPage = ({ user = null, currentUserId = null }) => {
             classId: classId || null,
             gradeId: gradeId || null,
             gradeName: cls?.gradeName || r.gradeName,
+            teamName: tm?.teamName || r.teamName || null,
           };
         });
 
@@ -193,7 +188,8 @@ const UserReportsPage = ({ user = null, currentUserId = null }) => {
       items = items.filter(r =>
         (r.title || "").toLowerCase().includes(q) ||
         (r.content || "").toLowerCase().includes(q) ||
-        (r.authorName || "").toLowerCase().includes(q)
+        (r.authorName || "").toLowerCase().includes(q) ||
+        (r.teamName || "").toLowerCase().includes(q)
       );
     }
 
@@ -293,6 +289,7 @@ const UserReportsPage = ({ user = null, currentUserId = null }) => {
                     return cls ? `${cls.className} (${cls.gradeName})` : 'Class N/A';
                   })()}
                 </span>
+                <span className="urp-team">Team: {r.teamName || 'Team N/A'}</span>
                 <span className="urp-date">{formatCairoDateTime(r.submittedDate)}</span>
               </div>
               <p className="urp-content">{r.content}</p>

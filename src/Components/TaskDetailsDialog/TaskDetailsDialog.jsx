@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { X, Calendar, FileText, Users, BookOpen, LinkIcon, StickyNote, MessageSquare, ClipboardList } from "lucide-react"
+import { X, Calendar, FileText, Users, User, BookOpen, LinkIcon, StickyNote, MessageSquare, ClipboardList } from "lucide-react"
 import "./TaskDetailsDialog.css"
 
 const STATUS_STYLES = {
@@ -126,6 +126,7 @@ const TaskDetailsDialog = ({ isOpen, task, onClose, showTaskId = true }) => {
               <DetailRow icon={BookOpen} label="Grade" value={task.gradeName} />
               <DetailRow icon={ClipboardList} label="Class" value={task.className} />
               <DetailRow icon={Users} label="Team Leader" value={task.teamLeaderName} />
+              <DetailRow icon={User} label="Assigned To" value={task.assignedToName} />
               <DetailRow icon={Calendar} label="Deadline" value={task.deadlineText} />
               <DetailRow icon={Calendar} label="Submitted" value={task.submittedDateText} />
             </div>

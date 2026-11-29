@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { axiosInstance } from '../../utils/authService';
-import { showError } from '../../utils/toast';
-import { getUserRole } from '../../utils/roleUtils';
+import { getUserRole, getRoleDashboardMeta } from '../../utils/roleUtils';
+import '../Header/Header.css';
 import { 
   Users, 
   UserCheck, 
@@ -52,6 +52,7 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
   // All grades and classes for filter dropdowns
   const [allGrades, setAllGrades] = useState([]);
   const [allClasses, setAllClasses] = useState([]);
+  const [allStudents, setAllStudents] = useState([]);
   // Global filters for all dashboard data
   const [globalGradeFilter, setGlobalGradeFilter] = useState('');
   const [globalClassFilter, setGlobalClassFilter] = useState('');
@@ -68,25 +69,26 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
 
   const fetchUserName = async () => {
     // If we have user data from props, use it directly
-    if (user && user.fullNameEn) {
-      setUserName(user.fullNameEn.trim());
+    const directName = (user?.fullNameEn || user?.FullNameEn || user?.name || user?.userName)?.trim();
+    if (directName) {
+      setUserName(directName);
       return;
     }
 
     // Fallback to API call if no user data provided
-    if (!user?.id) {
-      setUserName('Board Member');
+    if (!user?.id && !user?.Id) {
+      setUserName('User');
       return;
     }
 
     try {
-      const response = await axiosInstance.get(`/Account/${user.id}`);
+      const response = await axiosInstance.get(`/Account/${user.id || user.Id}`);
       const data = response.data || {};
-      const name = (data?.fullNameEn || data?.FullNameEn || data?.fullNameEN)?.trim();
-      setUserName(name || 'Board Member');
+      const name = (data?.fullNameEn || data?.FullNameEn || data?.fullNameEN || data?.name)?.trim();
+      setUserName(name || directName || 'User');
     } catch (err) {
       console.error('Error fetching user name:', err);
-      setUserName('Board Member');
+      setUserName(directName || 'User');
     }
   };
 
@@ -104,14 +106,15 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
   const fetchDashboardData = async () => {
     try {
       setLoading(true);
-      const [statsRes, engineersRes, teamsRes, teamsCompletedRes, teamsGradeRes, gradesRes, classesRes] = await Promise.all([
+      const [statsRes, engineersRes, teamsRes, teamsCompletedRes, teamsGradeRes, gradesRes, classesRes, studentsRes] = await Promise.all([
         axiosInstance.get('/Dashboard/Board/Statistics'),
         axiosInstance.get('/Dashboard/Board/EngineersByClass'),
         axiosInstance.get('/Dashboard/Board/TeamsProgress'),
         axiosInstance.get('/Dashboard/Board/TeamsCompletedAllTasks'),
         axiosInstance.get('/Dashboard/Board/TeamsByGrade'),
         axiosInstance.get('/Grades'),
-        axiosInstance.get('/Class')
+        axiosInstance.get('/Class'),
+        axiosInstance.get('/StudentExtensions/WithAccountDetails')
       ]);
 
       // Handle statistics (object, not array)
@@ -182,6 +185,7 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
         gradeName: c.gradeName || c.GradeName || 'Unknown',
       }));
       setAllClasses(normalizedClasses);
+      setAllStudents(extractArray(studentsRes.data));
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
       showError(`Error loading dashboard: ${error.response?.data?.error || error.message}`);
@@ -270,20 +274,21 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
       0
     );
 
-    // Calculate filtered students count based on filtered teams
-    // Students are in teams, so count students from filtered teams
-    const filteredStudentsCount = filteredTeamsProgress.reduce(
-      (total, team) => total + (team.memberCount || 0),
-      0
-    );
+    const hasStudentFilter = globalGradeFilter || globalClassFilter;
+    const filteredStudentsCount = hasStudentFilter
+      ? allStudents.filter(student =>
+          (!globalGradeFilter || (student.gradeName ?? student.GradeName) === globalGradeFilter) &&
+          (!globalClassFilter || (student.className ?? student.ClassName) === globalClassFilter)
+        ).length
+      : statistics.totalStudents;
 
     return {
       ...statistics,
       totalTeams: filteredTeamsCount,
-      totalEngineers: (globalGradeFilter || globalClassFilter) ? filteredEngineersCount : statistics.totalEngineers,
-      totalStudents: (globalGradeFilter || globalClassFilter) ? filteredStudentsCount : statistics.totalStudents
+      totalEngineers: filteredEngineersCount,
+      totalStudents: filteredStudentsCount
     };
-  }, [statistics, filteredTeamsProgress, filteredEngineersByClass]);
+  }, [statistics, filteredTeamsProgress, filteredEngineersByClass, allStudents, globalGradeFilter, globalClassFilter]);
 
   // Get unique grades and classes for filter dropdowns (from all grades/classes, not just teams)
   const uniqueGrades = useMemo(() => {
@@ -456,46 +461,28 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
   }
 
   return (
-    <div className="flex-1 w-full bg-gray-50 p-6 min-w-0 overflow-x-hidden">
+    <div className="board-dashboard-page flex-1 w-full bg-gray-50 p-6 min-w-0 overflow-x-hidden">
       {/* Welcome Header */}
-      <div className="mb-8">
-        <h1 className="text-4xl font-bold text-gray-900 mb-2">
-          {(() => {
-            const userRole = getUserRole(user);
-            const normalizedRole = userRole?.toLowerCase().trim();
-            
-            if (normalizedRole === 'superadmin' || normalizedRole === 'super admin') {
-              return `Welcome ${userName}, Super Admin Dashboard`;
-            } else if (normalizedRole === 'capstonelead' || normalizedRole === 'capstone lead') {
-              return `Welcome ${userName}, Capstone Lead Dashboard`;
-            } else {
-              return `Welcome, ${userName}`;
-            }
-          })()}
-          {user && (() => {
-            const userRole = getUserRole(user);
-            const normalizedRole = userRole?.toLowerCase().trim();
-            
-            // Don't show role suffix for SuperAdmin and CapstoneLead since it's already in the title
-            if (normalizedRole === 'superadmin' || normalizedRole === 'super admin' || 
-                normalizedRole === 'capstonelead' || normalizedRole === 'capstone lead') {
-              return null;
-            }
-            
-            const formattedRole = userRole ? userRole
-              .replace(/([A-Z])/g, ' $1')
-              .replace(/^./, str => str.toUpperCase())
-              .trim() : null;
-            return formattedRole ? (
-              <span className="text-2xl font-normal text-gray-600 ml-2">, {formattedRole}</span>
-            ) : null;
-          })()}
-        </h1>
-        <p className="text-lg text-gray-600">Comprehensive overview of the Capstone Project System</p>
-      </div>
+      {(() => {
+        const roleMeta = getRoleDashboardMeta(user);
+        return (
+          <div className="mb-8">
+            <div className="welcome-role-tag-container">
+              <span className="welcome-role-tag">
+                <span className="welcome-role-dot"></span>
+                <span>{roleMeta.tagText}</span>
+              </span>
+            </div>
+            <h1 className="welcome-heading">
+              Welcome, <span className="welcome-user-name">{userName}</span>
+            </h1>
+            <p className="welcome-subtitle">{roleMeta.subtitle}</p>
+          </div>
+        );
+      })()}
 
       {/* Global Filters */}
-      <div className="bg-white rounded-xl shadow-md p-6 mb-8">
+      <div className="board-filter-card bg-white rounded-xl shadow-md p-6 mb-8">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold text-gray-900">Filter Dashboard Data</h3>
           {(globalGradeFilter || globalClassFilter) && (
@@ -577,8 +564,8 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
       </div>
 
       {/* Statistics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-        <div className="bg-white rounded-xl shadow-md p-6 border-l-4" style={{ borderLeftColor: '#e53e3e' }}>
+      <div className="board-summary-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+        <div className="board-summary-card bg-white rounded-xl shadow-md p-6 border-l-4" style={{ borderLeftColor: '#e53e3e' }}>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Total Students</p>
@@ -592,7 +579,7 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl shadow-md p-6 border-l-4" style={{ borderLeftColor: '#e53e3e' }}>
+        <div className="board-summary-card bg-white rounded-xl shadow-md p-6 border-l-4" style={{ borderLeftColor: '#e53e3e' }}>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Total Teams</p>
@@ -604,7 +591,7 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
           </div>
         </div>
 
-        <div className="bg-white rounded-xl shadow-md p-6 border-l-4" style={{ borderLeftColor: '#e53e3e' }}>
+        <div className="board-summary-card bg-white rounded-xl shadow-md p-6 border-l-4" style={{ borderLeftColor: '#e53e3e' }}>
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Total Engineers</p>
@@ -622,9 +609,9 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
       </div>
 
       {/* Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+      <div className="board-charts-grid grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
         {/* Teams Completed All Tasks Chart */}
-        <div className="bg-white rounded-xl shadow-md p-6">
+        <div className="board-chart-card bg-white rounded-xl shadow-md p-6">
           <h3 className="text-xl font-semibold text-gray-900 mb-4">Teams Completed All Tasks</h3>
           <div className="h-64">
             {filteredTeamsCompleted.length > 0 ? (
@@ -658,7 +645,7 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
         </div>
 
         {/* Teams by Grade Chart */}
-        <div className="bg-white rounded-xl shadow-md p-6">
+        <div className="board-chart-card bg-white rounded-xl shadow-md p-6">
           <h3 className="text-xl font-semibold text-gray-900 mb-4">Teams by Grade</h3>
           <div className="h-64">
             {filteredTeamsByGrade.length > 0 ? (
@@ -682,7 +669,7 @@ const BoardDashboard = ({ user, setCurrentPage }) => {
             Engineers by Class
           </h3>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="board-engineers-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredEngineersByClass.map((classData, index) => (
             <div key={index} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
               <div className="flex items-center justify-between mb-3">

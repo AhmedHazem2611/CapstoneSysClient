@@ -1,21 +1,20 @@
 
 import { useState, useEffect } from "react"
-import { useNavigate } from "react-router-dom"
 import { Plus, Trash2, Calendar, BookOpen, Loader2, X, User, CheckCircle, Github, FileText, ExternalLink, Edit2, CheckSquare, Square, Clock } from "lucide-react"
 import { useNotification } from "../../contexts/NotificationContext"
 import { API_BASE_URL } from '../../config/apiConfig.js';
 import { axiosInstance } from '../../utils/authService';
 import ConfirmationDialog from "../ConfirmationDialog/ConfirmationDialog"
-import { format, parseISO } from "date-fns"
+import { parseISO } from "date-fns"
 import { STATUS_CONSTANTS } from "../../utils/statusConstants"
 import { isSuperAdmin, isCapstoneLead } from "../../utils/roleUtils"
+import { formatCairoDateTime, toCairoDateTimeInput, formatCairoDeadlinePayload, parseApiDate } from "../../utils/dateTime"
 import "../AdminTasksPage/AdminTasksPage.css" // Reuse CSS
 
-const EngineersTasksPage = ({ currentUserId, user, setCurrentPage, setSelectedTask }) => {
+const EngineersTasksPage = ({ currentUserId, user }) => {
     const { showSuccess, showError } = useNotification()
 
     // rawTasks stores the flat list from server
-    const [rawTasks, setRawTasks] = useState([])
     // tasks stores the GROUPED tasks for display
     const [tasks, setTasks] = useState([])
     const [taskSubmissions, setTaskSubmissions] = useState([])
@@ -57,7 +56,7 @@ const EngineersTasksPage = ({ currentUserId, user, setCurrentPage, setSelectedTa
     })
 
     const TASK_NAME_MAX_LENGTH = 100
-    const TASK_DESCRIPTION_MAX_LENGTH = 500
+    const TASK_DESCRIPTION_MAX_LENGTH = 3000
 
     const PAGE_TITLE = (isSuperAdmin(user) && !isCapstoneLead(user)) ? "Capstone Leads Tasks" : "Engineers Tasks"
     const TARGET_ROLE_NAME = (isSuperAdmin(user) && !isCapstoneLead(user)) ? "Capstone Leads" : "Engineers"
@@ -98,12 +97,15 @@ const EngineersTasksPage = ({ currentUserId, user, setCurrentPage, setSelectedTa
 
             // Filter: Show tasks that are explicitly assigned to a user AND belong to the target audience
             const isSuperAdminView = isSuperAdmin(user) && !isCapstoneLead(user)
-            const targetIds = new Set((isSuperAdminView ? leads : engs).map(u => u.id))
+            const targetIds = new Set((isSuperAdminView ? leads : engs)
+                .map(u => u.id ?? u.Id ?? u.accountId ?? u.AccountId)
+                .filter(id => id != null)
+                .map(Number))
 
             const filteredTasks = tasksRawData
                 .filter(t => {
-                    const aid = t.assignedToId || t.AssignedToId
-                    return aid !== null && targetIds.has(aid)
+                    const aid = t.assignedToId ?? t.AssignedToId
+                    return aid != null && targetIds.has(Number(aid))
                 })
                 .map((t) => ({
                     id: t.id ?? t.Id,
@@ -117,8 +119,6 @@ const EngineersTasksPage = ({ currentUserId, user, setCurrentPage, setSelectedTa
                     assignedToId: t.assignedToId ?? t.AssignedToId,
                     adminAccountId: t.adminAccountId ?? t.AdminAccountId,
                 }))
-
-            setRawTasks(filteredTasks)
 
             // Group tasks by Name + Week (Assuming deadline is same for same task)
             const grouped = groupTasksAndAggregate(filteredTasks)
@@ -184,7 +184,7 @@ const EngineersTasksPage = ({ currentUserId, user, setCurrentPage, setSelectedTa
         setFormData({
             taskName: group.taskName,
             taskDescription: group.taskDescription,
-            taskDeadline: group.taskDeadline ? new Date(group.taskDeadline).toISOString().slice(0, 16) : "",
+            taskDeadline: toCairoDateTimeInput(group.taskDeadline),
             weekId: group.weekId,
             statusId: group.statusId,
         })
@@ -220,7 +220,7 @@ const EngineersTasksPage = ({ currentUserId, user, setCurrentPage, setSelectedTa
         // Validate against dynamic week data
         const selectedWeek = weeks.find(w => String(w.id) === String(formData.weekId))
         if (selectedWeek) {
-            const d = new Date(formData.taskDeadline);
+            const d = parseApiDate(formData.taskDeadline);
             const start = parseISO(selectedWeek.startDate);
             // Allow same day? Usually deadline should be > start. 
             // Let's just ensure it's not way before.
@@ -262,7 +262,7 @@ const EngineersTasksPage = ({ currentUserId, user, setCurrentPage, setSelectedTa
                             Id: assignment.taskId,
                             TaskName: formData.taskName,
                             TaskDescription: formData.taskDescription,
-                            TaskDeadline: new Date(formData.taskDeadline).toISOString(),
+                            TaskDeadline: formatCairoDeadlinePayload(formData.taskDeadline),
                             GradeId: null,
                             ClassId: null,
                             TeamId: null,
@@ -288,7 +288,7 @@ const EngineersTasksPage = ({ currentUserId, user, setCurrentPage, setSelectedTa
                     const taskData = {
                         TaskName: formData.taskName,
                         TaskDescription: formData.taskDescription,
-                        TaskDeadline: new Date(formData.taskDeadline).toISOString(),
+                        TaskDeadline: formatCairoDeadlinePayload(formData.taskDeadline),
                         GradeId: null,
                         ClassId: null,
                         TeamId: null,
@@ -309,7 +309,7 @@ const EngineersTasksPage = ({ currentUserId, user, setCurrentPage, setSelectedTa
                     const taskData = {
                         TaskName: formData.taskName,
                         TaskDescription: formData.taskDescription,
-                        TaskDeadline: new Date(formData.taskDeadline).toISOString(),
+                        TaskDeadline: formatCairoDeadlinePayload(formData.taskDeadline),
                         GradeId: null,
                         ClassId: null,
                         TeamId: null,
@@ -362,7 +362,7 @@ const EngineersTasksPage = ({ currentUserId, user, setCurrentPage, setSelectedTa
 
     const formatDate = (dateString) => {
         if (!dateString) return "No Deadline";
-        try { return format(parseISO(dateString), "MMM dd, hh:mm a") } catch { return "Invalid Date" }
+        return formatCairoDateTime(dateString)
     }
 
     const getUserName = (id) => {
@@ -558,8 +558,15 @@ const EngineersTasksPage = ({ currentUserId, user, setCurrentPage, setSelectedTa
 
                             return (
                                 <div key={week.id} className="admin-tasks-week-card">
-                                    <div className="admin-tasks-week-header"><h3>{week.weekTitle}</h3></div>
-                                    <div className="admin-tasks-week-tasks">
+                                    <div className="admin-tasks-week-header">
+                                        <h3 className="admin-tasks-week-title">
+                                            {week.weekTitle}
+                                            {weekTasks.length > 3 && (
+                                                <span className="tasks-count-badge">{weekTasks.length} tasks</span>
+                                            )}
+                                        </h3>
+                                    </div>
+                                    <div className={`admin-tasks-week-tasks ${weekTasks.length > 3 ? 'admin-tasks-week-tasks-scrollable' : ''}`}>
                                         {weekTasks.map(group => {
                                             // Count submissions in this group
                                             const submittedCount = group.assignments.filter(a => {

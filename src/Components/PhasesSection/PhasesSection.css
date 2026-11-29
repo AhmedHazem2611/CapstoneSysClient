@@ -190,3 +190,32 @@
   color: #e53e3e;
   font-size: 16px;
 }
+
+/* Styling for assigned internal tasks on the dashboard - red outline matching action tasks */
+.phase-card.phase-card-internal {
+  border: 2px solid #e53e3e;
+  background: #ffffff;
+}
+
+.phase-card-badge-row {
+  margin-bottom: 8px;
+}
+
+.phase-card-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.phase-card-type-badge.internal {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+

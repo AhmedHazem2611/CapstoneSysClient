@@ -1,0 +1,2642 @@
+/* ==========================================================================
+   Internal Tasks Module — Capstone Management System
+   Design System: Elsewedy Crimson (#DC2626 / #E11D48) + Zinc Neutral Hierarchy
+   ========================================================================== */
+
+.it-page-container {
+  flex: 1;
+  min-height: 100vh;
+  background-color: #fafafa;
+  padding: 24px 28px;
+  color: #18181b;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.it-board-page {
+  padding-bottom: 32px;
+}
+
+/* ==========================================================================
+   Buttons & Interactive Primitives
+   ========================================================================== */
+
+.it-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 16px;
+  background-color: #dc2626;
+  color: #ffffff;
+  border: 1px solid #b91c1c;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+  box-shadow: 0 1px 2px rgba(220, 38, 38, 0.18);
+}
+
+.it-btn-primary:hover {
+  background-color: #b91c1c;
+  box-shadow: 0 4px 10px rgba(220, 38, 38, 0.24);
+}
+
+.it-btn-primary:active {
+  transform: translateY(1px);
+}
+
+.it-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  background-color: #ffffff;
+  color: #27272a;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.it-btn-secondary:hover:not(:disabled) {
+  background-color: #f4f4f5;
+  border-color: #d4d4d8;
+}
+
+.it-btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.it-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background-color: transparent;
+  color: #3f3f46;
+  border: 1px solid #e4e4e7;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.it-btn-ghost:hover {
+  background-color: #f4f4f5;
+  color: #18181b;
+}
+
+.it-btn-success {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  background-color: #059669;
+  color: #ffffff;
+  border: 1px solid #047857;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.it-btn-success:hover {
+  background-color: #047857;
+}
+
+.it-btn-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  background-color: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.it-btn-warning:hover {
+  background-color: #fef3c7;
+}
+
+.it-btn-sm {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   Teams Directory Page (/internal-tasks)
+   ========================================================================== */
+
+.it-dir-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 10px;
+  padding: 20px 24px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.it-dir-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #dc2626;
+  margin-bottom: 6px;
+}
+
+.it-dir-title {
+  margin: 0 0 6px 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #18181b;
+  letter-spacing: -0.02em;
+}
+
+.it-dir-subtitle {
+  margin: 0;
+  font-size: 13.5px;
+  color: #52525b;
+  max-width: 720px;
+  line-height: 1.5;
+}
+
+.it-dir-scope-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.it-dir-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px;
+}
+
+.it-dir-kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 10px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+
+.it-dir-kpi-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.it-dir-kpi-icon--neutral {
+  background-color: #f4f4f5;
+  color: #3f3f46;
+}
+
+.it-dir-kpi-icon--primary {
+  background-color: #fef2f2;
+  color: #dc2626;
+}
+
+.it-dir-kpi-icon--warning {
+  background-color: #fffbeb;
+  color: #d97706;
+}
+
+.it-dir-kpi-icon--danger {
+  background-color: #fff1f2;
+  color: #e11d48;
+}
+
+.it-dir-kpi-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #71717a;
+  margin-bottom: 2px;
+}
+
+.it-dir-kpi-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #18181b;
+}
+
+.it-dir-kpi-sub {
+  font-size: 12px;
+  font-weight: 500;
+  color: #71717a;
+}
+
+/* Directory Filters */
+.it-dir-filters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 10px;
+  padding: 14px 18px;
+}
+
+.it-dir-search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 260px;
+  background: #fafafa;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  padding: 9px 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.it-dir-search-box:focus-within {
+  background: #ffffff;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.it-dir-search-box svg {
+  color: #71717a;
+  flex-shrink: 0;
+}
+
+.it-dir-search-box input {
+  border: none;
+  outline: none;
+  background: transparent;
+  width: 100%;
+  font-size: 13.5px;
+  color: #18181b;
+}
+
+.it-dir-grade-select {
+  padding: 9px 14px;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  background: #fafafa;
+  color: #18181b;
+  font-size: 13.5px;
+  font-weight: 500;
+  min-width: 170px;
+  cursor: pointer;
+}
+
+.it-dir-grade-select:focus {
+  outline: none;
+  border-color: #dc2626;
+  background: #ffffff;
+}
+
+/* Directory Cards Grid (Resembles TeamsProgress Grid) */
+.it-dir-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 24px;
+}
+
+.it-team-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-radius: 16px;
+  padding: 28px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.it-team-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+  border-color: #e53e3e;
+}
+
+.it-team-card__header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.it-team-card__header svg {
+  color: white;
+  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
+  padding: 12px;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(229, 62, 62, 0.35);
+  box-sizing: content-box;
+  flex-shrink: 0;
+}
+
+.it-team-card__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.35;
+}
+
+.it-team-card__info {
+  margin-bottom: 16px;
+}
+
+.it-team-card__info p {
+  margin: 6px 0;
+  font-size: 13px;
+  color: #64748b;
+}
+
+.it-team-card__info strong {
+  color: #475569;
+  font-weight: 600;
+}
+
+.it-team-card__progress-wrap {
+  margin-bottom: 20px;
+}
+
+.it-team-card__progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.it-team-card__progress-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.it-team-card__progress-pct {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.it-team-card__progress-track {
+  height: 6px;
+  background: #f1f5f9;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.it-team-card__progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+.it-team-card__progress-sub {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.it-team-card__actions {
+  display: flex;
+  justify-content: center;
+  margin-top: auto;
+}
+
+.it-team-card__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 24px;
+  background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 12px rgba(229, 62, 62, 0.35);
+}
+
+.it-team-card__btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(229, 62, 62, 0.4);
+}
+
+.it-dir-empty {
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  padding: 48px 24px;
+  text-align: center;
+  color: #71717a;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.it-dir-empty h3 {
+  margin: 4px 0 0;
+  font-size: 16px;
+  color: #18181b;
+}
+
+.it-dir-empty p {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* ==========================================================================
+   Kanban Board Page (/internal-tasks/:teamId)
+   ========================================================================== */
+
+.it-board-header {
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 10px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+
+.it-board-header__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f4f4f5;
+}
+
+.it-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.it-breadcrumb__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  padding: 4px 8px;
+  margin-left: -8px;
+  border-radius: 6px;
+  color: #52525b;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.it-breadcrumb__link:hover {
+  background: #f4f4f5;
+  color: #dc2626;
+}
+
+.it-breadcrumb__static {
+  color: #71717a;
+  font-weight: 500;
+}
+
+.it-breadcrumb__sep {
+  color: #a1a1aa;
+}
+
+.it-breadcrumb__current {
+  font-weight: 700;
+  color: #18181b;
+}
+
+.it-board-header__right-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.it-role-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #f4f4f5;
+  border: 1px solid #e4e4e7;
+  padding: 3px 5px;
+  border-radius: 7px;
+}
+
+.it-role-mode-switch__icon {
+  color: #dc2626;
+  margin-left: 4px;
+}
+
+.it-role-mode-switch__label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #52525b;
+  margin-right: 2px;
+}
+
+.it-role-mode-btn {
+  border: none;
+  background: transparent;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #52525b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.it-role-mode-btn--active {
+  background: #ffffff;
+  color: #dc2626;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.it-active-role-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.it-board-header__main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.it-board-header__identity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.it-board-header__title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.it-board-header__title {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+  color: #18181b;
+  letter-spacing: -0.015em;
+}
+
+.it-board-header__code {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.it-board-header__meta-list {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.it-board-header__meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: #52525b;
+}
+
+.it-board-header__meta-chip svg {
+  color: #71717a;
+}
+
+.it-board-header__meta-chip strong {
+  color: #27272a;
+  font-weight: 600;
+}
+
+.it-board-header__completion-box {
+  min-width: 280px;
+  background: #fafafa;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.it-board-header__completion-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.it-board-header__completion-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #52525b;
+}
+
+.it-board-header__completion-pct {
+  font-size: 14px;
+  font-weight: 700;
+  color: #dc2626;
+}
+
+.it-board-header__completion-track {
+  height: 6px;
+  background: #e4e4e7;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.it-board-header__completion-fill {
+  height: 100%;
+  background: #dc2626;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.it-board-header__completion-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #71717a;
+}
+
+.it-text-danger-bold {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.it-text-success-bold {
+  color: #059669;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   Board Toolbar
+   ========================================================================== */
+
+.it-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.it-toolbar__left,
+.it-toolbar__right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.it-toolbar__search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fafafa;
+  border: 1px solid #e4e4e7;
+  border-radius: 7px;
+  padding: 6px 10px;
+  min-width: 240px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.it-toolbar__search:focus-within {
+  background: #ffffff;
+  border-color: #dc2626;
+}
+
+.it-toolbar__search-icon {
+  color: #71717a;
+  flex-shrink: 0;
+}
+
+.it-toolbar__search input {
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12.5px;
+  color: #18181b;
+  width: 100%;
+}
+
+.it-toolbar__clear-search {
+  border: none;
+  background: transparent;
+  color: #71717a;
+  cursor: pointer;
+  padding: 2px;
+  display: flex;
+}
+
+.it-toolbar__select-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.it-toolbar__select-icon {
+  position: absolute;
+  left: 9px;
+  color: #71717a;
+  pointer-events: none;
+}
+
+.it-toolbar__select {
+  padding: 6px 10px 6px 28px;
+  border: 1px solid #e4e4e7;
+  border-radius: 7px;
+  background: #fafafa;
+  color: #27272a;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.it-toolbar__select:focus {
+  outline: none;
+  border-color: #dc2626;
+  background: #ffffff;
+}
+
+.it-toolbar__reset-btn,
+.it-toolbar__seed-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #e4e4e7;
+  background: #ffffff;
+  color: #52525b;
+  transition: all 0.15s ease;
+}
+
+.it-toolbar__reset-btn {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.it-toolbar__seed-btn:hover {
+  background: #f4f4f5;
+  color: #18181b;
+}
+
+/* ==========================================================================
+   Five-Column Kanban Board
+   ========================================================================== */
+
+.it-kanban-board-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 12px;
+}
+
+.it-kanban-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(285px, 1fr));
+  gap: 14px;
+  min-width: 1450px;
+  align-items: start;
+}
+
+.it-kanban-col {
+  background: #f4f4f5;
+  border: 1px solid #e4e4e7;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  min-height: 540px;
+  max-height: calc(100vh - 240px);
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.it-kanban-col--over {
+  background: #fef2f2;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
+}
+
+.it-kanban-col__header {
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid #e4e4e7;
+  background: #ffffff;
+  border-radius: 9px 9px 0 0;
+}
+
+.it-kanban-col__title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.it-kanban-col__title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.it-kanban-col__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.it-kanban-col__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #18181b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.it-kanban-col__count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #52525b;
+  background: #f4f4f5;
+  border: 1px solid #e4e4e7;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.it-kanban-col__add-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid #e4e4e7;
+  background: #ffffff;
+  color: #dc2626;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.it-kanban-col__add-btn:hover {
+  background: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+.it-kanban-col__subtitle {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: #71717a;
+  line-height: 1.35;
+}
+
+.it-kanban-col__body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.it-kanban-col__empty {
+  margin: auto 0;
+  padding: 28px 14px;
+  border: 1px dashed #d4d4d8;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  color: #71717a;
+}
+
+.it-kanban-col__empty-icon {
+  color: #a1a1aa;
+  margin-bottom: 2px;
+}
+
+.it-kanban-col__empty-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #52525b;
+}
+
+.it-kanban-col__empty-hint {
+  font-size: 11px;
+  color: #a1a1aa;
+}
+
+/* ==========================================================================
+   Internal Task Card (Compact Linear/GitHub Projects Hierarchy)
+   ========================================================================== */
+
+.it-task-card {
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  cursor: grab;
+  user-select: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.it-task-card:hover {
+  border-color: #d4d4d8;
+  box-shadow: 0 4px 12px rgba(24, 24, 27, 0.06);
+}
+
+.it-task-card--dragging {
+  opacity: 0.35;
+  border-color: #dc2626;
+}
+
+.it-task-card--overlay {
+  cursor: grabbing;
+  border-color: #dc2626;
+  box-shadow: 0 14px 30px rgba(24, 24, 27, 0.18);
+  transform: rotate(1.5deg);
+}
+
+.it-task-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.it-task-card__id-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.it-task-card__id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #71717a;
+}
+
+.it-task-card__priority {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+
+.it-task-card__grip {
+  color: #a1a1aa;
+  display: flex;
+  align-items: center;
+}
+
+/* Column 4 Secondary State Badge */
+.it-task-card__substate-row {
+  display: flex;
+}
+
+.it-task-card__substate {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.it-task-card__substate--ready {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+}
+
+.it-task-card__substate--submitted {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border: 1px solid #ddd6fe;
+}
+
+.it-task-card__title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #18181b;
+  line-height: 1.35;
+}
+
+.it-task-card__desc {
+  margin: 0;
+  font-size: 12px;
+  color: #52525b;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Dual-Deadline Block inside Card */
+.it-task-card__deadlines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 8px;
+  background: #fafafa;
+  border: 1px solid #f4f4f5;
+  border-radius: 6px;
+}
+
+.it-task-card__deadline-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.it-task-card__deadline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+  color: #52525b;
+}
+
+.it-task-card__deadline-val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Deadline urgency states */
+.it-dl--normal {
+  color: #3f3f46;
+}
+
+.it-dl--approaching {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.it-dl--approaching .it-task-card__deadline-label {
+  color: #b45309;
+}
+
+.it-dl--overdue {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.it-dl--overdue .it-task-card__deadline-label {
+  color: #dc2626;
+}
+
+.it-dl--completed {
+  color: #059669;
+}
+
+.it-task-card__deadline-item--milestone {
+  border-top: 1px dashed #e4e4e7;
+  padding-top: 4px;
+  margin-top: 1px;
+}
+
+.it-dl-milestone--approaching .it-task-card__deadline-val,
+.it-dl-milestone--overdue .it-task-card__deadline-val {
+  color: #ea580c;
+}
+
+/* Review Status Pill */
+.it-task-card__review-row {
+  display: flex;
+}
+
+.it-task-card__review-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+
+/* Card Footer */
+.it-task-card__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #f4f4f5;
+}
+
+.it-task-card__assignee {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.it-task-card__avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.it-task-card__assignee-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #3f3f46;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.it-task-card__deliverables {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.it-task-card__deliv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #a1a1aa;
+  background: #fafafa;
+  border: 1px solid #e4e4e7;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.it-task-card__deliv-chip--active {
+  color: #3f3f46;
+  background: #f4f4f5;
+}
+
+/* ==========================================================================
+   Task Details Drawer & Create Task Modal
+   ========================================================================== */
+
+.it-drawer-overlay,
+.it-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(24, 24, 27, 0.45);
+  backdrop-filter: blur(2px);
+  z-index: 1200;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.it-modal-overlay {
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.it-drawer {
+  width: 100%;
+  max-width: 620px;
+  height: 100vh;
+  background: #ffffff;
+  border-left: 1px solid #e4e4e7;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -8px 0 30px rgba(0, 0, 0, 0.12);
+  animation: itSlideLeft 0.18s ease-out;
+}
+
+@keyframes itSlideLeft {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.it-drawer__header {
+  padding: 16px 22px;
+  border-bottom: 1px solid #e4e4e7;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.it-drawer__header-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.it-drawer__task-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #71717a;
+}
+
+.it-drawer__stage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #e4e4e7;
+  background: #fafafa;
+}
+
+.it-drawer__stage-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.it-drawer__priority-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #f4f4f5;
+  color: #3f3f46;
+}
+
+.it-drawer__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.it-drawer__close,
+.it-modal__close {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid #e4e4e7;
+  background: #ffffff;
+  color: #52525b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.it-drawer__close:hover,
+.it-modal__close:hover {
+  background: #f4f4f5;
+  color: #18181b;
+}
+
+.it-drawer__body {
+  padding: 20px 22px;
+  overflow-y: auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.it-drawer__title {
+  margin: 0 0 8px 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #18181b;
+  line-height: 1.35;
+}
+
+.it-drawer__desc {
+  margin: 0;
+  font-size: 13.5px;
+  color: #52525b;
+  line-height: 1.55;
+}
+
+/* Dual-Deadline Cards inside Drawer */
+.it-drawer__deadline-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.it-drawer__dl-card {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #e4e4e7;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.it-drawer__dl-card--milestone {
+  background: #ffffff;
+  border-color: #d4d4d8;
+}
+
+.it-drawer__dl-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #52525b;
+}
+
+.it-drawer__dl-value {
+  font-size: 17px;
+  font-weight: 700;
+  color: #18181b;
+}
+
+.it-drawer__dl-sub {
+  font-size: 11px;
+  color: #71717a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.it-lock-badge {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f4f4f5;
+  color: #52525b;
+  border: 1px solid #e4e4e7;
+}
+
+/* Workflow Actions Panel inside Drawer */
+.it-drawer__workflow-panel {
+  background: #fafafa;
+  border: 1px solid #e4e4e7;
+  border-radius: 9px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.it-drawer__section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.it-drawer__section-header h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #18181b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.it-drawer__role-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: #dc2626;
+  background: #fef2f2;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.it-drawer__workflow-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.it-drawer__col4-controls {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.it-drawer__substate-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.it-drawer__substate-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #52525b;
+  margin-right: 4px;
+}
+
+.it-substate-btn {
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid #e4e4e7;
+  background: #ffffff;
+  color: #52525b;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.it-substate-btn--active {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+
+.it-substate-btn--active-submitted {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border-color: #c4b5fd;
+}
+
+.it-drawer__supervisor-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.it-drawer__restriction-banner,
+.it-drawer__info-note {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #52525b;
+}
+
+.it-drawer__approved-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #047857;
+}
+
+/* Metadata Table inside Drawer */
+.it-drawer__meta-table {
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.it-drawer__meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 12px;
+  border-bottom: 1px solid #f4f4f5;
+  font-size: 12.5px;
+}
+
+.it-drawer__meta-row:last-child {
+  border-bottom: none;
+}
+
+.it-drawer__meta-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #71717a;
+  font-weight: 500;
+}
+
+.it-drawer__meta-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #18181b;
+  font-weight: 500;
+}
+
+.it-drawer__meta-val--muted {
+  font-size: 11.5px;
+  color: #71717a;
+}
+
+.it-drawer__mini-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fef2f2;
+  color: #dc2626;
+  font-size: 9.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Drawer Sections */
+.it-drawer__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.it-drawer__notes-readonly {
+  margin: 0;
+  padding: 10px 12px;
+  background: #fafafa;
+  border: 1px solid #e4e4e7;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: #3f3f46;
+}
+
+.it-drawer__deliverables-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.it-drawer__deliv-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  background: #fafafa;
+  border: 1px solid #e4e4e7;
+  border-radius: 7px;
+}
+
+.it-drawer__deliv-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #dc2626;
+  flex-shrink: 0;
+}
+
+.it-drawer__deliv-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.it-drawer__deliv-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #18181b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.it-drawer__deliv-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: #71717a;
+  margin-top: 2px;
+}
+
+.it-drawer__deliv-type-tag {
+  font-weight: 600;
+  color: #3f3f46;
+}
+
+.it-drawer__deliv-path {
+  font-family: monospace;
+  color: #71717a;
+}
+
+.it-drawer__deliv-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.it-drawer__deliv-open,
+.it-drawer__deliv-delete {
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  border: 1px solid #e4e4e7;
+  background: #ffffff;
+  color: #52525b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.it-drawer__deliv-open:hover {
+  color: #dc2626;
+  border-color: #dc2626;
+}
+
+.it-drawer__deliv-delete:hover {
+  color: #dc2626;
+  background: #fef2f2;
+}
+
+.it-drawer__empty-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed #e4e4e7;
+  border-radius: 7px;
+  color: #71717a;
+  font-size: 12px;
+}
+
+/* Review History Timeline */
+.it-drawer__feedback-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.it-drawer__feedback-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.it-drawer__reviews-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.it-drawer__review-card {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #e4e4e7;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.it-drawer__review-card--approved {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.it-drawer__review-card--revision_requested {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.it-drawer__review-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.it-drawer__reviewer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.it-drawer__reviewer-role {
+  font-size: 11px;
+  color: #71717a;
+  background: rgba(255, 255, 255, 0.8);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.it-drawer__decision-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+}
+
+.it-decision--approved {
+  background: #059669;
+  color: #ffffff;
+}
+
+.it-decision--revision_requested {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.it-decision--comment {
+  background: #e4e4e7;
+  color: #27272a;
+}
+
+.it-drawer__review-body {
+  margin: 0;
+  font-size: 12.5px;
+  color: #27272a;
+  line-height: 1.45;
+}
+
+.it-drawer__review-date {
+  font-size: 11px;
+  color: #71717a;
+}
+
+/* ==========================================================================
+   Create Task Modal & Forms
+   ========================================================================== */
+
+.it-modal {
+  width: 100%;
+  max-width: 600px;
+  max-height: 90vh;
+  background: #ffffff;
+  border: 1px solid #e4e4e7;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+
+.it-modal__header {
+  padding: 18px 22px;
+  border-bottom: 1px solid #e4e4e7;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.it-modal__eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #dc2626;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 3px;
+}
+
+.it-modal__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #18181b;
+}
+
+.it-modal__form {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.it-modal__body {
+  padding: 20px 22px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.it-modal__footer {
+  padding: 14px 22px;
+  border-top: 1px solid #e4e4e7;
+  background: #fafafa;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.it-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.it-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.it-form-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #27272a;
+}
+
+.it-required {
+  color: #dc2626;
+}
+
+.it-form-input,
+.it-form-select,
+.it-form-textarea {
+  padding: 8px 11px;
+  border: 1px solid #d4d4d8;
+  border-radius: 7px;
+  font-size: 13px;
+  color: #18181b;
+  background: #ffffff;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.it-form-input:focus,
+.it-form-select:focus,
+.it-form-textarea:focus {
+  outline: none;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.it-form-input--error {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.it-form-error {
+  font-size: 11.5px;
+  color: #dc2626;
+  font-weight: 500;
+}
+
+.it-input-with-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.it-input-icon {
+  position: absolute;
+  left: 10px;
+  color: #71717a;
+  pointer-events: none;
+}
+
+.it-input-with-icon .it-form-select {
+  width: 100%;
+  padding-left: 30px;
+}
+
+.it-dual-deadline-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 12px;
+  background: #fafafa;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+}
+
+.it-milestone-readonly-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 1px dashed #d4d4d8;
+  border-radius: 6px;
+}
+
+.it-milestone-readonly-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #52525b;
+}
+
+.it-milestone-readonly-val {
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+  font-weight: 700;
+  color: #18181b;
+  margin-top: 4px;
+}
+
+.it-milestone-readonly-sub {
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #71717a;
+}
+
+.it-deadline-warning-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 7px;
+  font-size: 12px;
+  color: #b45309;
+  line-height: 1.4;
+}
+
+.it-drawer__edit-box,
+.it-drawer__add-deliv-form {
+  padding: 14px;
+  background: #fafafa;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.it-drawer__edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   Unauthorized Team Access Guard
+   ========================================================================== */
+
+.it-unauthorized-card {
+  margin: 60px auto;
+  max-width: 480px;
+  background: #ffffff;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  padding: 32px 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 8px 24px rgba(220, 38, 38, 0.08);
+}
+
+.it-unauthorized-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #fef2f2;
+  color: #dc2626;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.it-unauthorized-card h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: #18181b;
+}
+
+.it-unauthorized-card p {
+  margin: 0;
+  font-size: 13.5px;
+  color: #52525b;
+  line-height: 1.5;
+}
+
+.it-unauthorized-actions {
+  margin-top: 8px;
+}
+
+/* ==========================================================================
+   Responsive Adjustments
+   ========================================================================== */
+
+@media (max-width: 768px) {
+  .it-page-container {
+    padding: 16px;
+  }
+
+  .it-dir-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .it-form-row,
+  .it-dual-deadline-box,
+  .it-drawer__deadline-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .it-board-header__completion-box {
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   Task Management Aligned Kanban Column & Task Card Styles
+   ========================================================================== */
+
+.admin-tasks-weeks-grid.it-five-columns-row {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 1100px) {
+  .admin-tasks-weeks-grid.it-five-columns-row {
+    grid-template-columns: repeat(4, minmax(260px, 1fr));
+    overflow-x: auto;
+    padding-bottom: 12px;
+  }
+}
+
+.it-week-card-drop-active {
+  border-color: #e53e3e !important;
+  box-shadow: 0 4px 16px rgba(229, 62, 62, 0.2) !important;
+}
+
+.it-simple-task-card {
+  cursor: grab;
+}
+
+.it-simple-task-card:active {
+  cursor: grabbing;
+}
+
+.it-task-link-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  min-width: 0;
+}
+
+.it-task-link-icon {
+  color: #718096;
+  flex-shrink: 0;
+}
+
+.it-task-link-anchor {
+  color: #3182ce;
+  text-decoration: none;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.it-task-link-anchor:hover {
+  text-decoration: underline;
+  color: #2c5aa0;
+}
+
+.it-task-link-empty {
+  color: #a0aec0;
+  font-style: italic;
+}
+
+/* ==========================================================================
+   Internal Tasks Distinct Kanban Column Theming (Color Gradients)
+   ========================================================================== */
+
+/* 1. Backlog / To Do — Slate Theme */
+.admin-tasks-week-card.it-kanban-col-backlog {
+  border-color: #cbd5e1 !important;
+  background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%) !important;
+  box-shadow: 0 2px 8px rgba(100, 116, 139, 0.08) !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-backlog .admin-tasks-week-header {
+  background: linear-gradient(135deg, #64748b 0%, #334155 100%) !important;
+  border-bottom: 1px solid #334155 !important;
+  color: #ffffff !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-backlog .admin-tasks-week-title {
+  color: #ffffff !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-backlog .admin-tasks-week-dates {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-backlog .tasks-count-badge {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-backlog.it-week-card-drop-active {
+  border-color: #475569 !important;
+  box-shadow: 0 4px 20px rgba(100, 116, 139, 0.3) !important;
+}
+
+/* 2. In Progress — Vibrant Ocean Blue Theme */
+.admin-tasks-week-card.it-kanban-col-in_progress {
+  border-color: #93c5fd !important;
+  background: linear-gradient(180deg, #eff6ff 0%, #ffffff 100%) !important;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.1) !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-in_progress .admin-tasks-week-header {
+  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%) !important;
+  border-bottom: 1px solid #1d4ed8 !important;
+  color: #ffffff !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-in_progress .admin-tasks-week-title {
+  color: #ffffff !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-in_progress .admin-tasks-week-dates {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-in_progress .tasks-count-badge {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-in_progress.it-week-card-drop-active {
+  border-color: #2563eb !important;
+  box-shadow: 0 4px 20px rgba(59, 130, 246, 0.32) !important;
+}
+
+/* 3. Internal Review — Warm Amber / Golden Theme */
+.admin-tasks-week-card.it-kanban-col-internal_review {
+  border-color: #fcd34d !important;
+  background: linear-gradient(180deg, #fffbeb 0%, #ffffff 100%) !important;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.1) !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-internal_review .admin-tasks-week-header {
+  background: linear-gradient(135deg, #f59e0b 0%, #b45309 100%) !important;
+  border-bottom: 1px solid #b45309 !important;
+  color: #ffffff !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-internal_review .admin-tasks-week-title {
+  color: #ffffff !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-internal_review .admin-tasks-week-dates {
+  color: rgba(255, 255, 255, 0.9) !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-internal_review .tasks-count-badge {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-internal_review.it-week-card-drop-active {
+  border-color: #d97706 !important;
+  box-shadow: 0 4px 20px rgba(245, 158, 11, 0.32) !important;
+}
+
+/* 4. Ready for Supervisor / Submitted — Lush Emerald Green Gradient */
+.admin-tasks-week-card.it-kanban-col-ready_for_supervisor {
+  border-color: #86efac !important;
+  background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 100%) !important;
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.12) !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-ready_for_supervisor .admin-tasks-week-header {
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%) !important;
+  border-bottom: 1px solid #047857 !important;
+  color: #ffffff !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-ready_for_supervisor .admin-tasks-week-title {
+  color: #ffffff !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-ready_for_supervisor .admin-tasks-week-dates {
+  color: rgba(255, 255, 255, 0.92) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-tasks-week-card.it-kanban-col-ready_for_supervisor .tasks-count-badge {
+  background: rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+}
+
+.admin-tasks-week-card.it-kanban-col-ready_for_supervisor.it-week-card-drop-active {
+  border-color: #059669 !important;
+  box-shadow: 0 4px 20px rgba(16, 185, 129, 0.35) !important;
+}
+
+/* Empty stage styling in colored columns */
+.admin-tasks-week-card[class*="it-kanban-col-"] .admin-tasks-no-tasks-week {
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.65);
+  border: 1.5px dashed rgba(148, 163, 184, 0.45);
+  border-radius: 8px;
+  margin: 8px 0;
+}
+
+/* ==========================================================================
+   Assigned Task Highlight Styles (For Current User / Team Members)
+   ========================================================================== */
+
+/* Task assigned to current user */
+.admin-tasks-week-task-item.it-task-card-assigned-to-me {
+  background: #ffffff !important;
+  border: 1.5px solid #93c5fd !important;
+  border-left: 4.5px solid #2563eb !important;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06) !important;
+  position: relative;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.admin-tasks-week-task-item.it-task-card-assigned-to-me:hover {
+  background: #ffffff !important;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08) !important;
+  border-color: #3b82f6 !important;
+  border-left-color: #1d4ed8 !important;
+}
+
+/* Task assigned to another team member */
+.admin-tasks-week-task-item.it-task-card-other-member {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  opacity: 0.92;
+  transition: opacity 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.admin-tasks-week-task-item.it-task-card-other-member:hover {
+  background: #ffffff !important;
+  opacity: 1;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.07);
+}
+
+/* DragOverlay floating card - uniform elevated appearance for all tasks */
+.admin-tasks-week-task-item.it-task-card-overlay {
+  background: #ffffff !important;
+  border: 2px solid #2563eb !important;
+  border-left: 5px solid #1d4ed8 !important;
+  border-radius: 8px !important;
+  box-shadow: 0 18px 38px rgba(15, 23, 42, 0.22), 0 6px 14px rgba(37, 99, 235, 0.18) !important;
+  opacity: 1 !important;
+  cursor: grabbing !important;
+  pointer-events: none !important;
+  transform: scale(1.02) rotate(1deg) !important;
+  transition: transform 0.15s ease, box-shadow 0.15s ease !important;
+  z-index: 99999 !important;
+}
+
+/* Original card left in the column while dragging (clean placeholder slot) */
+.admin-tasks-week-task-item.it-task-card-placeholder {
+  opacity: 0.35 !important;
+  border: 2px dashed #94a3b8 !important;
+  background: #f8fafc !important;
+  box-shadow: none !important;
+  cursor: grabbing !important;
+  transform: none !important;
+}
+
+/* "Your Task" badge */
+.it-assigned-to-me-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.08);
+}
+
+/* Assignee text highlight when it is current user */
+.it-assignee-highlight {
+  background: #eff6ff !important;
+  color: #1e40af !important;
+  font-weight: 600 !important;
+  padding: 2px 8px !important;
+  border-radius: 6px !important;
+  border: 1px solid #bfdbfe !important;
+}
+
+/* Action Details Button - Exact look of Tasks Tab (.week-task-action) */
+.week-task-action.admin-tasks-details-btn {
+  border: none !important;
+  border-radius: 6px !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  background: linear-gradient(135deg, #3182ce 0%, #2c5aa0 100%) !important;
+  color: white !important;
+  box-shadow: 0 2px 4px rgba(49, 130, 206, 0.2) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1.2 !important;
+}
+
+.week-task-action.admin-tasks-details-btn:hover {
+  transform: translateY(-1px) !important;
+  background: linear-gradient(135deg, #2b6cb0 0%, #1e40af 100%) !important;
+  box-shadow: 0 4px 8px rgba(49, 130, 206, 0.3) !important;
+}
+
+/* Move to Next Stage Buttons */
+.it-stage-advance-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  border: none !important;
+  border-radius: 6px !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  white-space: nowrap !important;
+  line-height: normal !important;
+}
+
+.it-stage-advance-btn.it-advance-in-progress {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+  color: white !important;
+  box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2) !important;
+}
+
+.it-stage-advance-btn.it-advance-in-progress:hover {
+  transform: translateY(-1px) !important;
+  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%) !important;
+  box-shadow: 0 4px 8px rgba(37, 99, 235, 0.3) !important;
+}
+
+.it-stage-advance-btn.it-advance-review {
+  background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%) !important;
+  color: white !important;
+  box-shadow: 0 2px 4px rgba(13, 148, 136, 0.2) !important;
+}
+
+.it-stage-advance-btn.it-advance-review:hover {
+  transform: translateY(-1px) !important;
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%) !important;
+  box-shadow: 0 4px 8px rgba(13, 148, 136, 0.3) !important;
+}
+
+.it-stage-advance-btn.it-advance-ready {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+  color: white !important;
+  box-shadow: 0 2px 4px rgba(5, 150, 105, 0.2) !important;
+}
+
+.it-stage-advance-btn.it-advance-ready:hover {
+  transform: translateY(-1px) !important;
+  background: linear-gradient(135deg, #047857 0%, #065f46 100%) !important;
+  box-shadow: 0 4px 8px rgba(5, 150, 105, 0.3) !important;
+}
+
+/* Card action buttons layout (2-row grid / flex structure to prevent overlap on 1920x1080 @ 125% zoom or lower res) */
+.it-simple-task-card .admin-tasks-week-task-actions.it-card-actions-wrapper {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  width: 100% !important;
+  margin-top: 10px !important;
+  box-sizing: border-box !important;
+}
+
+.it-simple-task-card .it-card-actions-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.it-simple-task-card .it-card-actions-row > button {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 8px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  border-radius: 6px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  white-space: nowrap !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  line-height: normal !important;
+  text-decoration: none !important;
+  overflow: visible !important;
+}
+
+.it-simple-task-card .it-card-actions-row > button.it-btn-full {
+  flex: 1 1 100% !important;
+  width: 100% !important;
+}
+
+.it-simple-task-card .it-card-actions-row > button span {
+  white-space: nowrap !important;
+  overflow: visible !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1.4 !important;
+  padding-bottom: 2px !important;
+}
+
+.it-simple-task-card .it-card-actions-row > button svg {
+  flex-shrink: 0 !important;
+  width: 14px !important;
+  height: 14px !important;
+}
+
+/* Edit button within card actions row */
+.it-simple-task-card .admin-tasks-edit-btn.it-card-action-btn {
+  background: #ffffff !important;
+  color: #2563eb !important;
+  border: 1px solid #bfdbfe !important;
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.08) !important;
+}
+
+.it-simple-task-card .admin-tasks-edit-btn.it-card-action-btn:hover {
+  background: #eff6ff !important;
+  border-color: #93c5fd !important;
+  color: #1d4ed8 !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 3px 6px rgba(37, 99, 235, 0.15) !important;
+}
+
+/* Delete button within card actions row */
+.it-simple-task-card .admin-tasks-delete-btn.it-card-action-btn {
+  background: #ffffff !important;
+  color: #dc2626 !important;
+  border: 1px solid #fecaca !important;
+  box-shadow: 0 1px 2px rgba(220, 38, 38, 0.08) !important;
+}
+
+.it-simple-task-card .admin-tasks-delete-btn.it-card-action-btn:hover {
+  background: #fef2f2 !important;
+  border-color: #fca5a5 !important;
+  color: #b91c1c !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 3px 6px rgba(220, 38, 38, 0.15) !important;
+}
+
+.it-embedded-board {
+  width: 100%;
+  min-width: 0;
+}
+
+.it-embedded-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.it-embedded-toolbar .admin-tasks-header-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+
+

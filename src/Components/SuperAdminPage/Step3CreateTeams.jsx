@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { UserPlus, ArrowLeft, ArrowRight, CheckCircle, AlertCircle, Plus, Trash2, Edit } from 'lucide-react';
+import { UserPlus, AlertCircle, Plus, Trash2, Edit } from 'lucide-react';
 import { API_BASE_URL } from '../../config/apiConfig.js';
 import { isEngineer } from '../../utils/roleUtils';
 import { showSuccess, showError, showWarning } from '../../utils/toast';
 import { axiosInstance } from '../../utils/authService';
 import './StepPages.css';
 
-const Step2CreateTeams = ({ onNext, onPrev, currentStep, user }) => {
+const Step2CreateTeams = ({ user, setCurrentPage }) => {
   const [teams, setTeams] = useState([]);
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -30,13 +30,14 @@ const Step2CreateTeams = ({ onNext, onPrev, currentStep, user }) => {
       
       // Check if user is Engineer using the utility function
       const isEngineerUser = isEngineer(user);
+      const currentUserId = user?.id ?? user?.Id ?? user?.accountId ?? user?.AccountId;
       console.log('Step3CreateTeams - isEngineerUser (using utility):', isEngineerUser);
       
       // If user is Engineer, get only their assigned classes
       let classesRes;
       if (isEngineerUser) {
         console.log('Step3CreateTeams - User is Engineer, fetching assigned classes...');
-        classesRes = await axiosInstance.get(`/Class/ByEngineer/${user.id}`);
+        classesRes = await axiosInstance.get(`/Class/ByEngineer/${currentUserId}`);
         console.log('Step3CreateTeams - Engineer classes response:', classesRes.data);
       } else {
         console.log('Step3CreateTeams - User is not Engineer, fetching all classes...');
@@ -92,17 +93,16 @@ const Step2CreateTeams = ({ onNext, onPrev, currentStep, user }) => {
     try {
       console.log('Step3CreateTeams - Creating team:', newTeam);
       
-      const response = await axiosInstance.post(`/Teams/Create`, {
+      await axiosInstance.post(`/Teams/Create`, {
         teamName: newTeam.teamName,
         classId: parseInt(newTeam.classId)
       });
 
-      console.log('Step3CreateTeams - Team creation response:', response.data);
       showSuccess('Team created successfully!');
       
       setNewTeam({ teamName: '', classId: '' });
       setShowCreateForm(false);
-      fetchData(); // Refresh the data to show the new team
+      await fetchData(); // Refresh the data to show the new team
     } catch (error) {
       console.error('Step3CreateTeams - Error creating team:', error);
       console.error('Step3CreateTeams - Error response:', error.response?.data);
@@ -110,17 +110,40 @@ const Step2CreateTeams = ({ onNext, onPrev, currentStep, user }) => {
     }
   };
 
+  const handleEditTeam = (team) => {
+    const teamId = team.id ?? team.Id;
+    if (teamId == null) {
+      showError('This team cannot be edited because its ID is missing.');
+      return;
+    }
+    if (setCurrentPage) setCurrentPage('team-profile', teamId);
+  };
+
+  const handleDeleteTeam = async (team) => {
+    const teamId = team.id ?? team.Id;
+    if (teamId == null) return;
+    if (!window.confirm(`Delete team "${team.teamName ?? team.TeamName}"? This will also remove its members and submissions.`)) return;
+    try {
+      setLoading(true);
+      await axiosInstance.delete(`/Teams/${teamId}`);
+      setTeams(previous => previous.filter(item => (item.id ?? item.Id) !== teamId));
+      showSuccess('Team deleted successfully!');
+    } catch (error) {
+      showError(error.response?.data?.message || error.response?.data?.error || 'Could not delete the team.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const getClassName = (classId) => {
-    const classObj = classes.find(c => c.id === classId);
-    return classObj ? classObj.className : 'Unknown Class';
+    const classObj = classes.find(c => String(c.id ?? c.Id) === String(classId));
+    return classObj ? (classObj.className ?? classObj.ClassName) : 'Unknown Class';
   };
 
   const getGradeName = (classId) => {
-    const classObj = classes.find(c => c.id === classId);
-    return classObj ? classObj.gradeName : 'Unknown Grade';
+    const classObj = classes.find(c => String(c.id ?? c.Id) === String(classId));
+    return classObj ? (classObj.gradeName ?? classObj.GradeName) : 'Unknown Grade';
   };
-
-  const isStepComplete = teams.length > 0;
 
   return (
     <div className="step-page step3-create-teams">
@@ -215,10 +238,10 @@ const Step2CreateTeams = ({ onNext, onPrev, currentStep, user }) => {
                   <div className="team-header">
                     <h4>{team.teamName}</h4>
                     <div className="team-actions">
-                      <button className="edit-button">
+                      <button className="edit-button" onClick={() => handleEditTeam(team)} title="Edit team">
                         <Edit className="action-icon" />
                       </button>
-                      <button className="remove-button">
+                      <button className="remove-button" onClick={() => handleDeleteTeam(team)} title="Delete team">
                         <Trash2 className="action-icon" />
                       </button>
                     </div>

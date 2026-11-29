@@ -127,6 +127,38 @@ const Step4AddMembers = ({ onNext, onPrev, currentStep, user }) => {
       return;
     }
 
+    const selectedTeamId = Number(selectedTeam);
+    const transfers = selectedStudents
+      .map(studentId => ({
+        studentId,
+        memberships: teamMembers.filter(member =>
+          Number(member.teamMemberAccountId) === Number(studentId) && Number(member.teamId) !== selectedTeamId)
+      }))
+      .filter(item => item.memberships.length > 0);
+
+    if (transfers.length > 0) {
+      const transferSummary = transfers.map(item => {
+        const oldTeams = item.memberships.map(member => getTeamName(member.teamId)).join(', ');
+        return `${getStudentName(item.studentId)} (${oldTeams})`;
+      }).join('; ');
+      setConfirmationDialog({
+        isOpen: true,
+        title: 'Transfer Team Members',
+        message: `These students already belong to another team: ${transferSummary}. Confirming will remove them from their current team and add them to ${getTeamName(selectedTeamId)}.`,
+        onConfirm: async () => {
+          setConfirmationDialog(dialog => ({ ...dialog, isOpen: false }));
+          await addSelectedMembers(true);
+        },
+        type: 'warning'
+      });
+      return;
+    }
+
+    await addSelectedMembers(false);
+  };
+
+  const addSelectedMembers = async (transferExisting) => {
+
     try {
       setLoading(true);
       let successCount = 0;
@@ -136,7 +168,7 @@ const Step4AddMembers = ({ onNext, onPrev, currentStep, user }) => {
       // Add each selected student as a team member with their individual role
       for (const studentId of selectedStudents) {
         try {
-          const role = studentRoles[studentId] || 'Team Member';
+          const role = studentRoles[studentId]?.trim() || 'TeamMember';
           console.log('Step5AddMembers - Adding team member:', {
             teamId: selectedTeam,
             teamMemberAccountId: studentId,
@@ -147,7 +179,8 @@ const Step4AddMembers = ({ onNext, onPrev, currentStep, user }) => {
             teamId: parseInt(selectedTeam),
             teamMemberAccountId: parseInt(studentId),
             teamMemberDescription: role,
-            statusId: 1 // Active status
+            statusId: 1, // Active status
+            transferExisting
           });
 
           if (response.status === 200 || response.status === 201) {
@@ -239,64 +272,23 @@ const Step4AddMembers = ({ onNext, onPrev, currentStep, user }) => {
     return teamMembers.filter(member => member.teamId === teamId);
   };
 
+  const isStudentInSelectedTeam = (studentId) => teamMembers.some(member =>
+    Number(member.teamMemberAccountId) === Number(studentId) && Number(member.teamId) === Number(selectedTeam));
+
   const getAvailableStudents = () => {
-    // Get students who are not already team members
-    const assignedStudentIds = teamMembers.map(member => member.teamMemberAccountId);
-    
-    // Filter by class or grade
+    // Show every eligible student in the same grade. Existing memberships are transferred after confirmation.
     let filteredStudents = students;
     if (selectedTeam) {
       const selectedTeamData = teams.find(team => team.id === parseInt(selectedTeam) || team.id === selectedTeam);
-      
-      // Prioritize filtering by gradeId for exact matching
-      if (selectedTeamData && selectedTeamData.gradeId) {
-        filteredStudents = students.filter(student => student.gradeId === selectedTeamData.gradeId);
-        console.log('Step5AddMembers - Filtering students by grade ID:', selectedTeamData.gradeId);
-      } 
-      // Fallback to grade name if gradeId is not available
-      else if (selectedTeamData && selectedTeamData.gradeName) {
-        const teamGradeName = selectedTeamData.gradeName.trim();
-        let targetGradeName = teamGradeName;
-        
-        if (/^S\d+$/i.test(teamGradeName)) {
-          targetGradeName = "Senior";
-        }
-        else if (teamGradeName.toLowerCase().includes("senior")) {
-          targetGradeName = "Senior";
-        }
-        
-        filteredStudents = students.filter(student => {
-          if (!student.gradeName) return false;
-          const studentGradeName = student.gradeName.trim();
-          
-          if (studentGradeName.toLowerCase() === targetGradeName.toLowerCase()) {
-            return true;
-          }
-          
-          if (targetGradeName.toLowerCase() === "senior") {
-            return studentGradeName.toLowerCase().includes("senior") || 
-                   /^S\d+$/i.test(studentGradeName);
-          }
-          
-          return false;
-        });
-        
-        console.log('Step5AddMembers - Filtering students by grade name:', targetGradeName);
-      } else if (selectedTeamData && selectedTeamData.classId) {
-        // Fallback to class ID if neither gradeId nor gradeName is available
-        filteredStudents = students.filter(student => student.classId === selectedTeamData.classId);
-        console.log('Step5AddMembers - Filtering students by class ID (fallback):', selectedTeamData.classId);
+      const teamGradeId = selectedTeamData?.gradeId ?? selectedTeamData?.GradeId;
+      if (teamGradeId) {
+        filteredStudents = students.filter(student => Number(student.gradeId) === Number(teamGradeId));
       }
     }
     
-    const availableStudents = filteredStudents.filter(student => {
-      const isAssigned = assignedStudentIds.includes(student.id);
-      console.log(`Step5AddMembers - Student ${student.fullNameEn} (ID: ${student.id}) - Assigned: ${isAssigned}`);
-      return !isAssigned;
-    });
+    const availableStudents = filteredStudents;
     console.log('Step5AddMembers - Available students count:', availableStudents.length);
     console.log('Step5AddMembers - Available students:', availableStudents);
-    console.log('Step5AddMembers - Assigned student IDs:', assignedStudentIds);
     console.log('Step5AddMembers - All students count:', students.length);
     console.log('Step5AddMembers - All students:', students);
     return availableStudents;
@@ -390,7 +382,7 @@ const Step4AddMembers = ({ onNext, onPrev, currentStep, user }) => {
                           className="select-all-button-small"
                           onClick={() => {
                             const filtered = getFilteredStudents();
-                            const filteredIds = filtered.map(s => s.id);
+                            const filteredIds = filtered.filter(s => !isStudentInSelectedTeam(s.id)).map(s => s.id);
                             const allFilteredSelected = filteredIds.every(id => selectedStudents.includes(id));
                             
                             if (allFilteredSelected) {
@@ -405,7 +397,7 @@ const Step4AddMembers = ({ onNext, onPrev, currentStep, user }) => {
                         >
                           {(() => {
                             const filtered = getFilteredStudents();
-                            const filteredIds = filtered.map(s => s.id);
+                            const filteredIds = filtered.filter(s => !isStudentInSelectedTeam(s.id)).map(s => s.id);
                             const allFilteredSelected = filteredIds.length > 0 && filteredIds.every(id => selectedStudents.includes(id));
                             return allFilteredSelected ? 'Deselect Filtered' : 'Select Filtered';
                           })()}
@@ -431,6 +423,10 @@ const Step4AddMembers = ({ onNext, onPrev, currentStep, user }) => {
                             const displayName = student.fullNameEn || 'Unknown Name';
                             const displayEmail = student.email || 'No Email';
                             const studentRole = studentRoles[student.id] || '';
+                            const alreadyInSelectedTeam = isStudentInSelectedTeam(student.id);
+                            const existingTeams = teamMembers
+                              .filter(member => Number(member.teamMemberAccountId) === Number(student.id))
+                              .map(member => getTeamName(member.teamId));
                             return (
                               <div 
                                 key={student.id || `student-${index}`} 
@@ -448,6 +444,7 @@ const Step4AddMembers = ({ onNext, onPrev, currentStep, user }) => {
                                   <input
                                     type="checkbox"
                                     checked={isSelected}
+                                    disabled={alreadyInSelectedTeam}
                                     onChange={(e) => {
                                       if (e.target.checked) {
                                         setSelectedStudents([...selectedStudents, student.id]);
@@ -463,6 +460,11 @@ const Step4AddMembers = ({ onNext, onPrev, currentStep, user }) => {
                                   <span>
                                     <strong>{displayName}</strong>
                                     <span style={{ fontSize: '0.85rem', color: '#6b7280' }}>{displayEmail}</span>
+                                    {existingTeams.length > 0 && (
+                                      <span style={{ fontSize: '0.8rem', color: '#d97706' }}>
+                                        {alreadyInSelectedTeam ? 'Already in this team' : `Currently in: ${existingTeams.join(', ')}`}
+                                      </span>
+                                    )}
                                   </span>
                                 </label>
                                 {isSelected && (

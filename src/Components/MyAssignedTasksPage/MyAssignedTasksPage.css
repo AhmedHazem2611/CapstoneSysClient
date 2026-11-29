@@ -174,3 +174,47 @@
         grid-template-columns: 1fr;
     }
 }
+
+.week-tasks.week-tasks-scrollable {
+    max-height: 420px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 10px;
+    scroll-behavior: smooth;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 #f1f5f9;
+}
+
+.week-tasks.week-tasks-scrollable::-webkit-scrollbar {
+    width: 6px;
+}
+
+.week-tasks.week-tasks-scrollable::-webkit-scrollbar-track {
+    background: #f1f5f9;
+    border-radius: 6px;
+}
+
+.week-tasks.week-tasks-scrollable::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 6px;
+}
+
+.week-tasks.week-tasks-scrollable::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+}
+
+.tasks-count-badge {
+    background: #edf2f7;
+    color: #4a5568;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    margin-left: auto;
+}
+
+.week-card.current-week .tasks-count-badge,
+.week-card.completed-week .tasks-count-badge {
+    background: rgba(255, 255, 255, 0.25);
+    color: white;
+}

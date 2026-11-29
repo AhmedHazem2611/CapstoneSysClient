@@ -4,7 +4,7 @@ import { FileText, Clock, Send, BookOpen, X, Eye, Loader2, Upload } from "lucide
 import { useNotification } from "../../contexts/NotificationContext";
 import { API_BASE_URL } from '../../config/apiConfig.js';
 import { axiosInstance } from '../../utils/authService';
-import { format, parseISO, addHours } from "date-fns";
+import { formatCairoDateTime } from "../../utils/dateTime";
 import { STATUS_CONSTANTS } from "../../utils/statusConstants";
 import "./ReportsPage.css";
 
@@ -19,11 +19,11 @@ const ReportsPage = ({ currentUserId = null, user = null }) => {
   const [error, setError] = useState("");
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [reportToDelete, setReportToDelete] = useState(null);
-  const { showSuccess, showError, showWarning, showInfo } = useNotification();
+  const { showSuccess, showError } = useNotification();
   const [hasTeam, setHasTeam] = useState(true);
 
   // Use the passed currentUserId or fall back to user.id
-  const effectiveUserId = currentUserId || user?.id;
+  const effectiveUserId = currentUserId || user?.id || user?.Id || user?.accountId || user?.AccountId;
 
   useEffect(() => {
     fetchReports();
@@ -33,7 +33,19 @@ const ReportsPage = ({ currentUserId = null, user = null }) => {
         const tmRes = await axiosInstance.get(`/TeamMembers`);
         const arr = tmRes.data?.$values || tmRes.data || [];
         const mine = arr.find(m => m.teamMemberAccountId === effectiveUserId);
-        setHasTeam(!!mine);
+        if (mine) {
+          setHasTeam(true);
+          return;
+        }
+
+        // Team leaders are stored on Team.TeamLeaderAccountId and are not always
+        // duplicated in TeamMembers. Treat a leader as having a team as well.
+        try {
+          const leaderTeam = await axiosInstance.get(`/Teams/ByLeader/${effectiveUserId}`);
+          setHasTeam(!!leaderTeam.data?.id);
+        } catch {
+          setHasTeam(false);
+        }
       } catch {
         setHasTeam(true); // fail-open to avoid blocking if endpoint fails
       }
@@ -187,16 +199,7 @@ const ReportsPage = ({ currentUserId = null, user = null }) => {
     if (!dateString) return "No date";
     
     try {
-      // Parse the UTC date string
-      const utcDate = parseISO(dateString);
-      
-      // Add 3 hours to UTC to get Cairo time
-      const cairoTime = addHours(utcDate, 3);
-      
-      // Format using date-fns with clear AM/PM display
-      const formattedDate = format(cairoTime, "MMM dd, yyyy, hh:mm a");
-      
-      return formattedDate;
+      return formatCairoDateTime(dateString);
     } catch (error) {
       console.error("Error formatting date:", error);
       return "Invalid date";

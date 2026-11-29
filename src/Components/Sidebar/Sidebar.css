@@ -47,6 +47,7 @@
     top: 0;
     left: 0;
     height: 100vh;
+    height: 100dvh;
     width: 200px;
     min-width: 200px;
     max-width: 200px;
@@ -59,7 +60,7 @@
     transition: all 0.3s ease;
     animation: slideInLeft 0.5s ease-out;
     z-index: 1000;
-    overflow-y: auto;
+    overflow: hidden;
     box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
   }
 
@@ -135,7 +136,10 @@
   
   .sidebar-nav {
     flex: 1;
+    min-height: 0;
     padding: 0 20px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
   
   .nav-item {
@@ -187,13 +191,27 @@
   }
   
   .sidebar-footer {
+    flex-shrink: 0;
     padding: 0 20px;
     border-top: 1px solid #e2e8f0;
     padding-top: 20px;
+    background-color: white;
   }
   
+  .switch-system {
+    color: #4a5568;
+    margin-bottom: 6px;
+  }
+  
+  .switch-system:hover {
+    background-color: #edf2f7;
+    color: #2b6cb0;
+    transform: translateX(5px) scale(1.02);
+  }
+
   .logout {
     color: #e53e3e;
+    margin-bottom: 0;
   }
   
   .logout:hover {
@@ -213,6 +231,7 @@
     top: 0;
     left: 0;
     height: 100vh;
+    height: 100dvh;
     width: 250px;
     min-width: 250px;
     max-width: 250px;

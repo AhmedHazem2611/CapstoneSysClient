@@ -1,23 +1,21 @@
 
 import { useState, useEffect } from "react"
 import { useNotification } from "../../contexts/NotificationContext"
-import { API_BASE_URL, isDevelopment } from '../../config/apiConfig.js';
+import { API_BASE_URL } from '../../config/apiConfig.js';
 import { axiosInstance } from '../../utils/authService';
 import { format, parseISO } from "date-fns"
 import { Clock, Calendar, AlertTriangle, CheckCircle, Upload, X, AlertCircle } from "lucide-react"
 import { STATUS_CONSTANTS, StatusHelpers } from "../../utils/statusConstants"
-import { getCurrentWeekNumber, getWeekDateRange, groupTasksByWeek } from "../../utils/weekUtils";
-import { isCapstoneLead, isEngineer } from "../../utils/roleUtils";
 import "../PhasesPage/PhasesPage.css" // Use PhasesPage design
+import { formatCairoDateTime, parseApiDate } from "../../utils/dateTime"
 
 const MyAssignedTasksPage = ({ user, currentUserId, setCurrentPage, setSelectedTask }) => {
     const [tasks, setTasks] = useState([])
-    const [submissions, setSubmissions] = useState([])
     const [loading, setLoading] = useState(true)
     const [weeks, setWeeks] = useState([]) // Store fetched weeks
     const { showError } = useNotification()
 
-    const CURRENT_USER_ID = currentUserId || user?.id
+    const CURRENT_USER_ID = currentUserId || user?.id || user?.Id || user?.accountId || user?.AccountId
 
     useEffect(() => {
         fetchData()
@@ -55,30 +53,30 @@ const MyAssignedTasksPage = ({ user, currentUserId, setCurrentPage, setSelectedT
 
             setWeeks(weeksData.sort((a, b) => a.id - b.id))
 
-            const leadIds = leads.map(u => u.id)
-            const superAdminIds = superAdmins.map(u => u.id)
-
-            setSubmissions(allSubmissions)
+            const leadIds = leads.map(u => u.id ?? u.Id ?? u.accountId ?? u.AccountId).filter(id => id != null).map(Number)
+            const superAdminIds = superAdmins.map(u => u.id ?? u.Id ?? u.accountId ?? u.AccountId).filter(id => id != null).map(Number)
 
             // Determine my role context
             // If I am a Capstone Lead, I look for tasks from Super Admins.
             // If I am an Engineer, I look for tasks from Capstone Leads.
-            const isMyRoleLead = isCapstoneLead(user)
-            const isMyRoleEngineer = isEngineer(user)
+            // We can check user role from 'user' prop or current context
+            // Assuming 'user' prop has roles.
+            const isMyRoleLead = user?.roles?.includes("CapstoneLead") || user?.roles?.includes("capstone lead") || user?.role === "CapstoneLead"
+            const isMyRoleEngineer = user?.roles?.includes("Engineer") || user?.roles?.includes("engineer") || user?.role === "Engineer"
 
             // Filter tasks
             const myTasks = allTasks.filter(t => {
                 const assigneeId = t.assignedToId ?? t.AssignedToId
                 const creatorId = t.adminAccountId ?? t.AdminAccountId
-                const isGeneric = (assigneeId === null) && (t.gradeId === null) && (t.teamId === null)
+                const isGeneric = (assigneeId == null) && (t.gradeId == null) && (t.teamId == null)
 
                 // 1. Explicit assignment
-                if (assigneeId === CURRENT_USER_ID) return true
+                if (assigneeId != null && Number(assigneeId) === Number(CURRENT_USER_ID)) return true
 
                 // 2. Generic Task Logic
                 if (isGeneric) {
-                    if (isMyRoleLead && superAdminIds.includes(creatorId)) return true
-                    if (isMyRoleEngineer && leadIds.includes(creatorId)) return true
+                    if (isMyRoleLead && superAdminIds.includes(Number(creatorId))) return true
+                    if (isMyRoleEngineer && leadIds.includes(Number(creatorId))) return true
                 }
 
                 return false
@@ -92,21 +90,22 @@ const MyAssignedTasksPage = ({ user, currentUserId, setCurrentPage, setSelectedT
                 // For simplicity, let's check TeamLeaderId == CURRENT_USER_ID first.
 
                 const submission = allSubmissions.find(s =>
-                    s.taskId === t.id && (s.teamLeaderId === CURRENT_USER_ID)
+                    Number(s.taskId ?? s.TaskId) === Number(t.id ?? t.Id) && Number(s.teamLeaderId ?? s.TeamLeaderId) === Number(CURRENT_USER_ID)
                 )
 
                 // Determine status
                 let status = "Pending"
-                let statusId = STATUS_CONSTANTS.TASK_PENDING
+                let statusId = t.statusId ?? STATUS_CONSTANTS.TASK_PENDING
                 let isPendingTask = false
 
                 if (submission) {
-                    statusId = submission.statusId
+                    statusId = t.statusId ?? submission.statusId
                     const effectiveIsLate = t.isLate || false
                     status = StatusHelpers.getStatusText(statusId, t.taskDeadline, false, effectiveIsLate, submission.createdAt || submission.submittedDate)
                 } else {
                     isPendingTask = true
-                    const clientLate = new Date(t.taskDeadline) < new Date()
+                    const deadlineDate = parseApiDate(t.taskDeadline)
+                    const clientLate = deadlineDate ? deadlineDate < new Date() : false
                     const effectiveIsLate = t.isLate || clientLate
                     status = StatusHelpers.getStatusText(STATUS_CONSTANTS.TASK_PENDING, t.taskDeadline, true, effectiveIsLate)
                 }
@@ -125,7 +124,10 @@ const MyAssignedTasksPage = ({ user, currentUserId, setCurrentPage, setSelectedT
                     isLate: t.isLate || false,
                     submission: submission,
                     // Raw data for details page
-                    raw: t
+                    raw: t,
+                    resubmissionStatusId: submission?.resubmissionStatusId ?? t.resubmissionStatusId,
+                    isResubmitted: Boolean(submission?.isResubmitted ?? t.isResubmitted) || [99, 100].includes(Number(submission?.resubmissionStatusId ?? t.resubmissionStatusId)),
+                    isResubmittedLate: Boolean(submission?.isResubmittedLate ?? t.isResubmittedLate) || Number(submission?.resubmissionStatusId ?? t.resubmissionStatusId) === 100
                 }
             })
 
@@ -142,9 +144,7 @@ const MyAssignedTasksPage = ({ user, currentUserId, setCurrentPage, setSelectedT
     const formatCairoDate = (dateString) => {
         if (!dateString) return "No deadline"
         try {
-            const utcDate = parseISO(dateString)
-            const cairoTime = new Date(utcDate.toLocaleString("en-US", { timeZone: "Africa/Cairo" }))
-            return format(cairoTime, "MMM dd, yyyy, hh:mm a")
+            return formatCairoDateTime(dateString)
         } catch { return "Invalid date" }
     }
 
@@ -241,17 +241,24 @@ const MyAssignedTasksPage = ({ user, currentUserId, setCurrentPage, setSelectedT
                                             {week.weekTitle}
                                             {isCurrent && <span className="current-badge">Current</span>}
                                             {isCompleted && <span className="completed-badge">✓ Completed</span>}
+                                            {weekTasks.length > 3 && (
+                                                <span className="tasks-count-badge">{weekTasks.length} tasks</span>
+                                            )}
                                         </h3>
                                         <div className="week-dates">
                                             {format(startDate, 'MMM dd')} - {format(endDate, 'MMM dd, yyyy')}
                                         </div>
                                     </div>
 
-                                    <div className="week-tasks">
+                                    <div className={`week-tasks ${weekTasks.length > 3 ? 'week-tasks-scrollable' : ''}`}>
                                         {weekTasks.length === 0 ? (
-                                            <div className="week-empty">No tasks this week</div>
+                                            <div className="week-empty">
+                                                <Calendar size={24} />
+                                                <span>No tasks this week</span>
+                                            </div>
                                         ) : weekTasks.map(task => {
-                                            const isLate = task.isLate || (new Date(task.deadline) < new Date() && task.isPendingTask)
+                                            const deadlineDate = parseApiDate(task.deadline)
+                                            const isLate = task.isLate || (!!deadlineDate && deadlineDate < new Date() && task.isPendingTask)
                                             const showRedBorder = task.isPendingTask && isLate
 
                                             return (

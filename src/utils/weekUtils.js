@@ -3,6 +3,8 @@
  * Centralized logic to avoid code duplication across components
  */
 
+import { parseApiDate } from "./dateTime";
+
 /**
  * Course start date - September 21, 2025 (first week starts from this date)
  * Month is 0-indexed, so September is 8
@@ -147,7 +149,10 @@ export const validateDeadlineForWeek = (deadline, weekNumber) => {
     return { isValid: false, errorMessage: "Deadline is required" };
   }
   
-  const selectedDate = new Date(deadline);
+  const selectedDate = parseApiDate(deadline);
+  if (!selectedDate) {
+    return { isValid: false, errorMessage: "Deadline must be a valid date" };
+  }
   const now = new Date();
   const weekRange = getWeekDateRange(weekNumber);
   

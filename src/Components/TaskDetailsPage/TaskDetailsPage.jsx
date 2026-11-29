@@ -13,14 +13,106 @@ import {
   Upload,
   StickyNote,
   MessageSquare,
+  Pencil,
+  Link as LinkIcon,
 } from "lucide-react"
 import { showError, showSuccess, showWarning } from "../../utils/toast"
 import { API_BASE_URL } from '../../config/apiConfig.js';
 import { axiosInstance } from '../../utils/authService';
-import { format, parseISO, addHours } from "date-fns"
-import { STATUS_CONSTANTS, StatusHelpers } from "../../utils/statusConstants"
+import { STATUS_CONSTANTS, StatusHelpers, getResubmissionStatusText } from "../../utils/statusConstants"
+import { getEffectiveTaskStatusId } from "../../utils/taskStatus"
+import { formatCairoDateTime, parseApiDate } from "../../utils/dateTime"
 import { isCapstoneLead, isStudent } from "../../utils/roleUtils";
+import {
+  WORKFLOW_STAGES,
+  updateTaskSubmissionLink,
+  isUserTaskAssignee,
+  sameId,
+} from "../../services/internalTasksService";
 import "./TaskDetailsPage.css"
+
+const GoogleDriveIcon = ({ size = 20, className = "" }) => (
+  <svg
+    role="img"
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    className={className}
+    style={{ display: "inline-block", verticalAlign: "middle" }}
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <title>Google Drive</title>
+    <path d="M12.01 1.485c-2.082 0-3.754.02-3.743.047.01.02 1.708 3.001 3.774 6.62l3.76 6.574h3.76c2.081 0 3.753-.02 3.742-.047-.005-.02-1.708-3.001-3.775-6.62l-3.76-6.574zm-4.76 1.73a789.828 789.861 0 0 0-3.63 6.319L0 15.868l1.89 3.298 1.885 3.297 3.62-6.335 3.618-6.33-1.88-3.287C8.1 4.704 7.255 3.22 7.25 3.214zm2.259 12.653-.203.348c-.114.198-.96 1.672-1.88 3.287a423.93 423.948 0 0 1-1.698 2.97c-.01.026 3.24.042 7.222.042h7.244l1.796-3.157c.992-1.734 1.85-3.23 1.906-3.323l.104-.167h-7.249z" />
+  </svg>
+)
+
+const getLinkType = (url) => {
+  if (!url || typeof url !== "string") return "other"
+  const lower = url.trim().toLowerCase()
+  if (
+    lower.includes("drive.google.com") ||
+    lower.includes("docs.google.com") ||
+    lower.includes("google.com/drive") ||
+    lower.includes("drive.google")
+  ) {
+    return "drive"
+  }
+  if (lower.includes("github.com") || lower.includes("github.io") || lower.includes("github")) {
+    return "github"
+  }
+  return "other"
+}
+
+const formatExternalUrl = (url) => {
+  if (!url) return "#"
+  const trimmed = String(url).trim()
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  return `https://${trimmed}`
+}
+
+const SubmissionLinkIcon = ({ url, size = 20 }) => {
+  const type = getLinkType(url)
+  if (type === "drive") {
+    return <GoogleDriveIcon size={size} />
+  }
+  if (type === "github") {
+    return <Github size={size} />
+  }
+  return <LinkIcon size={size} />
+}
+
+// Function to format UTC dates to Cairo timezone
+const formatCairoDate = (dateString) => {
+  if (!dateString) return "No deadline"
+
+  try {
+    // Parse the UTC date string
+    return formatCairoDateTime(dateString)
+  } catch (error) {
+    console.error("Error formatting date:", error)
+    return "Invalid date"
+  }
+}
+
+// Function to get time remaining until deadline (same as TeamsProgress)
+const getTimeRemaining = (deadlineString) => {
+  if (!deadlineString) return null
+
+  try {
+    const utcDate = parseApiDate(deadlineString)
+    if (!utcDate) return null
+    const now = new Date()
+    const diff = utcDate - now
+
+    if (diff <= 0) return null
+
+    return "remaining"
+  } catch (error) {
+    console.error("Error calculating time remaining:", error)
+    return null
+  }
+}
 
 const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPage, currentUserId, user }) => {
   // currentUserId: The ID of the currently logged-in user (passed from Dashboard)
@@ -28,6 +120,7 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
   const [remainingTime, setRemainingTime] = useState("")
   const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 })
   const [showSubmitModal, setShowSubmitModal] = useState(false)
+  const [isEditingSubmission, setIsEditingSubmission] = useState(false)
   const [githubLink, setGithubLink] = useState("")
   const [notes, setNotes] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -43,31 +136,80 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
   const [localTaskData, setLocalTaskData] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // Fetch task data from server to get latest isLate status
+  // Fetch task data from server to get latest isLate status and submission details
   useEffect(() => {
     const fetchTaskData = async () => {
       const newTaskData = selectedTask || task || phase;
       if (!newTaskData?.id) return;
 
+      // Handle internal tasks directly without querying studentTasks endpoint
+      if (newTaskData.isInternal || String(newTaskData.id).startsWith("internal-") || String(newTaskData.id).startsWith("IT-")) {
+        setLocalTaskData({
+          ...newTaskData,
+          isInternal: true,
+          taskDeadline: newTaskData.internalDeadline || newTaskData.taskDeadline || newTaskData.deadline,
+          deadline: newTaskData.internalDeadline || newTaskData.deadline || newTaskData.taskDeadline,
+        });
+        setLoading(false);
+        return;
+      }
+
       setLoading(true);
       try {
-        // Fetch latest task data from server to get isLate status
+        // 1. Fetch latest task data from server to get isLate status
         const response = await axiosInstance.get(`/AccountTask/StudentTasks/${currentUserId}`);
         const data = response.data;
         const tasksArray = data.$values || data || [];
         const serverTask = tasksArray.find(t => t.id === newTaskData.id);
+
+        // 2. Fetch latest submissions so taskData.submission is always populated and fresh
+        let existingSubmission = newTaskData?.submission || null;
+        try {
+          const subResp = await axiosInstance.get('/TaskSubmissions');
+          const subs = subResp.data?.$values || subResp.data || [];
+          const matched = subs.find(s => (s.taskId || s.TaskId) === newTaskData.id);
+          if (matched) {
+            existingSubmission = {
+              id: matched.taskSubmissionId || matched.TaskSubmissionId || matched.id,
+              taskSubmissionId: matched.taskSubmissionId || matched.TaskSubmissionId || matched.id,
+              taskId: matched.taskId || matched.TaskId,
+              teamId: matched.teamId || matched.TeamId,
+              teamLeaderId: matched.teamLeaderId || matched.TeamLeaderId,
+              glink: matched.glink || matched.Glink,
+              note: matched.note || matched.Note,
+              feedback: matched.feedback || matched.Feedback,
+              statusId: matched.statusId || matched.StatusId,
+              resubmissionStatusId: matched.resubmissionStatusId || matched.ResubmissionStatusId,
+              isResubmitted: matched.isResubmitted || matched.IsResubmitted,
+              isOpenForResubmission: matched.isOpenForResubmission ?? matched.IsOpenForResubmission ?? false,
+              resubmissionDeadline: matched.resubmissionDeadline || matched.ResubmissionDeadline || null,
+              submittedDate: matched.createdAt || matched.CreatedAt || matched.updatedAt || matched.UpdatedAt,
+              createdAt: matched.createdAt || matched.CreatedAt,
+              updatedAt: matched.updatedAt || matched.UpdatedAt
+            };
+          }
+        } catch (subErr) {
+          console.warn("Could not fetch submissions in TaskDetailsPage:", subErr);
+        }
 
         if (serverTask) {
           // Merge server data with existing data
           const mergedTaskData = {
             ...newTaskData,
             isLate: serverTask.isLate || false,
-            taskDeadline: serverTask.taskDeadline || newTaskData.taskDeadline || newTaskData.deadline
+            statusId: serverTask.statusId ?? serverTask.StatusId ?? newTaskData.statusId,
+            resubmissionStatusId: serverTask.resubmissionStatusId ?? serverTask.ResubmissionStatusId ?? existingSubmission?.resubmissionStatusId,
+            isResubmitted: serverTask.isResubmitted ?? serverTask.IsResubmitted ?? existingSubmission?.isResubmitted,
+            taskDeadline: serverTask.taskDeadline || newTaskData.taskDeadline || newTaskData.deadline,
+            submission: existingSubmission || newTaskData.submission
           };
           console.log("TaskDetailsPage - Merged task data with server isLate:", mergedTaskData);
           setLocalTaskData(mergedTaskData);
         } else {
-          setLocalTaskData(newTaskData);
+          setLocalTaskData({
+            ...newTaskData,
+            submission: existingSubmission || newTaskData.submission
+          });
         }
       } catch (error) {
         console.error("Error fetching task data:", error);
@@ -83,24 +225,119 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
   // Use localTaskData as the main data source
   const taskData = localTaskData;
 
+  const isTaskDeadlinePassed = Boolean(
+    taskData &&
+    (taskData.deadline || taskData.taskDeadline) &&
+    (() => {
+      const deadline = parseApiDate(taskData.deadline || taskData.taskDeadline);
+      return deadline && deadline.getTime() <= Date.now();
+    })()
+  );
+
   // Debug logging to see which data source is being used
   useEffect(() => {
     console.log("TaskDetailsPage - Current taskData:", taskData);
     console.log("TaskDetailsPage - taskData.id:", taskData?.id);
     console.log("TaskDetailsPage - taskData.title:", taskData?.title);
     console.log("TaskDetailsPage - taskData.isLate:", taskData?.isLate);
+    console.log("TaskDetailsPage - taskData.submission:", taskData?.submission);
   }, [taskData]);
 
-  // Reset form fields when task changes
+  // Reset timer fields only when task ID changes
   useEffect(() => {
-    if (taskData) {
-      console.log("TaskDetailsPage - Task changed, resetting form fields");
-      setGithubLink("")
-      setNotes("")
+    if (taskData?.id) {
       setRemainingTime("")
       setCountdown({ days: 0, hours: 0, minutes: 0, seconds: 0 })
     }
-  }, [taskData]);
+  }, [taskData?.id]);
+
+  const isInternalTask = Boolean(
+    taskData?.isInternal ||
+    String(taskData?.id).startsWith("internal-") ||
+    String(taskData?.id).startsWith("IT-")
+  );
+  const isAssignee = isInternalTask && isUserTaskAssignee(taskData?.assignedToUserId, currentUserId, user);
+  const effectiveIsLeader = Boolean(
+    isTeamLeader ||
+    user?.isLeader ||
+    (userTeam && sameId(userTeam.teamLeaderAccountId, currentUserId))
+  );
+  const effectiveIsEngineer = Boolean(
+    isEngineerRole ||
+    (user?.roles || []).some((r) => r.toLowerCase().includes("engineer")) ||
+    (user?.role || "").toLowerCase().includes("engineer")
+  );
+  const hasSubmittedLink = Boolean(taskData?.submissionLink || taskData?.submission?.glink);
+  const internalDeadline = taskData?.internalDeadline || taskData?.taskDeadline || taskData?.deadline;
+  const isInternalDeadlinePassed = internalDeadline
+    ? getTimeRemaining(internalDeadline) === null
+    : false;
+
+  let canAddInternalLink = false;
+  let canEditInternalLink = false;
+  let internalDisabledReason = "";
+
+  if (effectiveIsLeader || effectiveIsEngineer || isLeadRole) {
+    canAddInternalLink = true;
+    canEditInternalLink = true;
+  } else if (isAssignee) {
+    if (!hasSubmittedLink) {
+      canAddInternalLink = true;
+    } else {
+      if (!isInternalDeadlinePassed) {
+        canEditInternalLink = true;
+      } else {
+        canEditInternalLink = false;
+        internalDisabledReason =
+          "The internal deadline has passed. Members cannot edit submitted links; only the Team Leader can update it.";
+      }
+    }
+  } else if (isInternalTask) {
+    internalDisabledReason = "This internal task is assigned to another team member.";
+  }
+
+  const handleOpenEditModal = () => {
+    if (isInternalTask) {
+      if (!canEditInternalLink) {
+        showWarning(internalDisabledReason || "Editing is disabled for this task.");
+        return;
+      }
+      const existingLink = taskData?.submissionLink || taskData?.submission?.glink || "";
+      const existingNotes = taskData?.note || taskData?.progressNotes || taskData?.submission?.note || "";
+      setGithubLink(existingLink);
+      setNotes(existingNotes);
+      setIsEditingSubmission(true);
+      setShowSubmitModal(true);
+      return;
+    }
+
+    const rejectedAndOpen = Number(taskData?.submission?.statusId) === STATUS_CONSTANTS.TASK_REJECTED;
+    if (isTaskDeadlinePassed && !rejectedAndOpen) {
+      showWarning("The task deadline has passed. Submission editing is no longer available.");
+      return;
+    }
+
+    const existingGlink = taskData?.submission?.glink || "";
+    const existingNotes = taskData?.submission?.note || "";
+    setGithubLink(existingGlink);
+    setNotes(existingNotes);
+    setIsEditingSubmission(true);
+    setShowSubmitModal(true);
+  };
+
+  const handleOpenSubmitModal = () => {
+    const existingGlink = taskData?.submissionLink || taskData?.submission?.glink || "";
+    const existingNotes = taskData?.note || taskData?.progressNotes || taskData?.submission?.note || "";
+    setGithubLink(existingGlink);
+    setNotes(existingNotes);
+    setIsEditingSubmission(Boolean(existingGlink));
+    setShowSubmitModal(true);
+  };
+
+  const handleModalClose = () => {
+    setShowSubmitModal(false);
+    setIsEditingSubmission(false);
+  };
 
   // Force re-render when props change by using a key
   const taskKey = selectedTask?.id || task?.id || phase?.id || 'default';
@@ -114,56 +351,20 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
     console.log("  localTaskData?.id:", localTaskData?.id);
   }, [selectedTask?.id, task?.id, phase?.id, localTaskData?.id]);
 
-
-
-  // Function to format UTC dates to Cairo timezone
-  const formatCairoDate = (dateString) => {
-    if (!dateString) return "No deadline"
-
-    try {
-      // Parse the UTC date string
-      const utcDate = parseISO(dateString)
-
-      // Create a new date object and set it to Cairo timezone
-      const cairoTime = new Date(utcDate.toLocaleString("en-US", { timeZone: "Africa/Cairo" }))
-
-      // Format using date-fns with clear AM/PM display
-      return format(cairoTime, "MMM dd, yyyy, hh:mm a")
-    } catch (error) {
-      console.error("Error formatting date:", error)
-      return "Invalid date"
-    }
-  }
-
-  // Function to get time remaining until deadline (same as TeamsProgress)
-  const getTimeRemaining = (deadlineString) => {
-    if (!deadlineString) return null
-
-    try {
-      const utcDate = parseISO(deadlineString)
-      const cairoDeadline = new Date(utcDate.toLocaleString("en-US", { timeZone: "Africa/Cairo" }))
-      const now = new Date()
-      const diff = cairoDeadline - now
-
-      if (diff <= 0) return null
-
-      return "remaining"
-    } catch (error) {
-      console.error("Error calculating time remaining:", error)
-      return null
-    }
-  }
-
   // Function to get current status based on server status (like TeamsProgress)
   const getCurrentStatus = (taskData) => {
     if (!taskData) return "Unknown"
+
+    if (taskData.isInternal && taskData.status) {
+      return taskData.status
+    }
 
     const deadline = taskData.deadline || taskData.taskDeadline
 
     if (taskData.submission) {
       const effectiveIsLate = taskData.isLate || false;
       return StatusHelpers.getStatusText(
-        taskData.submission.statusId,
+        getEffectiveTaskStatusId(taskData, taskData.submission),
         deadline,
         false,
         effectiveIsLate,
@@ -174,7 +375,7 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
       const isClientLate = timeRemaining === null
       const effectiveIsLate = taskData.isLate || isClientLate
       return StatusHelpers.getStatusText(
-        STATUS_CONSTANTS.TASK_PENDING,
+        taskData.statusId ?? STATUS_CONSTANTS.TASK_PENDING,
         deadline,
         true,
         effectiveIsLate
@@ -184,16 +385,24 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
 
   // Determine where to go back based on previous page
   const getBackDestination = () => {
-    if (previousPage === "phases" || previousPage === "phase-details") {
+    if (previousPage === "team-profile") {
+      return "team-profile"
+    } else if (previousPage === "phases" || previousPage === "phase-details") {
       return "phases"
+    } else if (previousPage === "internal-tasks" || taskData?.isInternal) {
+      return previousPage === "dashboard" ? "dashboard" : "internal-tasks"
     } else {
       return "dashboard"
     }
   }
 
   const getBackButtonText = () => {
-    if (previousPage === "phases" || previousPage === "phase-details") {
+    if (previousPage === "team-profile") {
+      return "Back to Team Details"
+    } else if (previousPage === "phases" || previousPage === "phase-details") {
       return "Back to Tasks"
+    } else if (previousPage === "internal-tasks" || (taskData?.isInternal && previousPage !== "dashboard")) {
+      return "Back to Internal Tasks"
     } else {
       return "Back to Dashboard"
     }
@@ -218,12 +427,19 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
         return "#e53e3e"
       case "Submitted Very Late":
         return "#c53030"
+      case "Ready for submission":
+        return "#059669"
+      case "Internal Review":
+        return "#0d9488"
+      case "In Progress":
+        return "#2563eb"
+      case "To Do":
+        return "#64748b"
       case "Rejected":
         return "#e53e3e"
       case "Pending":
         return "#d69e2e"
       case "Late":
-        return "#e53e3e"
       case "Deadline Passed":
         return "#e53e3e"
       default:
@@ -234,25 +450,23 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
   const getStatusIcon = (status) => {
     switch (status) {
       case "Completed":
-        return <CheckCircle size={16} />
       case "Completed Late":
-        return <CheckCircle size={16} />
       case "Completed Very Late":
+      case "Ready for submission":
         return <CheckCircle size={16} />
       case "Submitted":
-        return <Upload size={16} />
       case "Submitted On Time":
-        return <Upload size={16} />
       case "Submitted Late":
-        return <Upload size={16} />
       case "Submitted Very Late":
+      case "Internal Review":
         return <Upload size={16} />
       case "Rejected":
         return <X size={16} />
+      case "In Progress":
       case "Pending":
+      case "To Do":
         return <Clock size={16} />
       case "Late":
-        return <AlertTriangle size={16} />
       case "Deadline Passed":
         return <AlertTriangle size={16} />
       default:
@@ -265,39 +479,156 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
     return `Task ${statusText}`;
   }
 
+  const canSubmitOrEdit = Boolean(isTeamLeader);
+  const isRejectedAndOpen = Number(taskData?.submission?.statusId) === STATUS_CONSTANTS.TASK_REJECTED;
+  const canEditSubmission = canSubmitOrEdit && (!isTaskDeadlinePassed || isRejectedAndOpen);
+
   const handleSubmit = async () => {
     if (!githubLink.trim()) {
-      showWarning("Please enter a GitHub link")
-      return
+      showWarning("Please enter a deliverable URL (e.g., GitHub, Google Drive, Docs).");
+      return;
     }
 
-    if (!isTeamLeader && !isLeadRole && !isDirectlyAssigned) {
-      showError("Only team leaders or assigned users can submit tasks.")
-      return
+    if (isInternalTask) {
+      const trimmedLink = githubLink.trim();
+      const trimmedNotes = notes.trim();
+
+      try {
+        new URL(trimmedLink);
+      } catch {
+        showError("Please enter a valid URL starting with http:// or https://");
+        return;
+      }
+
+      if (!isEditingSubmission && !canAddInternalLink) {
+        showError(internalDisabledReason || "You cannot submit this task.");
+        return;
+      }
+      if (isEditingSubmission && !canEditInternalLink) {
+        showError(internalDisabledReason || "Editing is disabled for this task.");
+        return;
+      }
+
+      setIsSubmitting(true);
+      try {
+        let statusText = "Submitted On Time";
+        let statusId = STATUS_CONSTANTS.TASK_SUBMITTED_ON_TIME;
+        let isLate = false;
+
+        if (isInternalDeadlinePassed) {
+          isLate = true;
+          const deadlineDate = parseApiDate(internalDeadline);
+          const now = new Date();
+          const daysLate = deadlineDate ? Math.ceil((now - deadlineDate) / (1000 * 60 * 60 * 24)) : 1;
+          if (daysLate > 3) {
+            statusText = "Submitted Very Late";
+            statusId = STATUS_CONSTANTS.TASK_SUBMITTED_LATE;
+          } else {
+            statusText = "Submitted Late";
+            statusId = STATUS_CONSTANTS.TASK_SUBMITTED_LATE;
+          }
+        }
+
+        const targetStage =
+          taskData.stage === WORKFLOW_STAGES.BACKLOG || taskData.stage === WORKFLOW_STAGES.IN_PROGRESS
+            ? WORKFLOW_STAGES.INTERNAL_REVIEW
+            : taskData.stage;
+
+        const res = await updateTaskSubmissionLink(
+          taskData.rawId || taskData.id,
+          trimmedLink,
+          trimmedNotes,
+          statusId,
+          statusText,
+          targetStage
+        );
+
+        if (res.success) {
+          showSuccess(
+            isEditingSubmission
+              ? "Internal task deliverable updated successfully!"
+              : (isLate ? `Task submitted late (${statusText})!` : "Task deliverable submitted for Internal Review!")
+          );
+          setShowSubmitModal(false);
+          setIsEditingSubmission(false);
+
+          setLocalTaskData((prev) => ({
+            ...prev,
+            submissionLink: trimmedLink,
+            note: trimmedNotes,
+            progressNotes: trimmedNotes,
+            status: statusText,
+            statusId: statusId,
+            stage: targetStage,
+            submission: {
+              id: `sub-${prev?.id || 'it'}`,
+              taskId: prev?.id,
+              glink: trimmedLink,
+              note: trimmedNotes,
+              statusId: statusId,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+          }));
+        } else {
+          showError(res.message || "Failed to update deliverable link.");
+        }
+      } catch (err) {
+        console.error("Internal task submit error:", err);
+        showError("Failed to submit deliverable link.");
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
     }
 
-    if (!currentUser?.id) {
-      showError("Current user not loaded. Please try again.")
-      return
+    if (!canSubmitOrEdit) {
+      showError("Only the team leader can submit or edit tasks.");
+      return;
+    }
+
+    const effectiveUserId = currentUser?.id || currentUserId;
+    if (!effectiveUserId) {
+      showError("Current user not loaded. Please try again.");
+      return;
     }
 
     // Lazy-load team if missing
-    let effectiveTeam = userTeam
+    let effectiveTeam = userTeam;
     if (!effectiveTeam?.id) {
       try {
-        const byLeaderResp = await axiosInstance.get(`/Teams/ByLeader/${currentUser.id}`)
-        effectiveTeam = byLeaderResp.data
-        setUserTeam(effectiveTeam)
+        const byLeaderResp = await axiosInstance.get(`/Teams/ByLeader/${effectiveUserId}`);
+        if (byLeaderResp?.data?.id) {
+          effectiveTeam = byLeaderResp.data;
+          setUserTeam(effectiveTeam);
+        }
       } catch (_) { }
     }
 
-    // Fallback for Capstone Leads OR Engineers with directly assigned tasks: if no team, fetch any team to satisfy FK constraint
+    // Fallback: check membership if not a leader
+    if (!effectiveTeam?.id) {
+      try {
+        const membersResp = await axiosInstance.get('/TeamMembers');
+        const members = membersResp.data?.$values || membersResp.data || [];
+        const myMembership = members.find((m) => String(m.teamMemberAccountId) === String(effectiveUserId));
+        if (myMembership && myMembership.teamId) {
+          try {
+            const teamResp = await axiosInstance.get(`/Teams/${myMembership.teamId}`);
+            effectiveTeam = { id: teamResp.data?.id || myMembership.teamId, teamName: teamResp.data?.teamName || myMembership.teamName || "My Team" };
+          } catch {
+            effectiveTeam = { id: myMembership.teamId, teamName: myMembership.teamName || "My Team" };
+          }
+          setUserTeam(effectiveTeam);
+        }
+      } catch (_) { }
+    }
+
+    // Fallback for Capstone Leads OR Engineers with directly assigned tasks: fetch any team
     if (!effectiveTeam?.id && (isLeadRole || isDirectlyAssigned)) {
       try {
         const teamsResp = await axiosInstance.get('/Teams');
         const teams = teamsResp.data?.$values || teamsResp.data || [];
         if (teams.length > 0) {
-          // Prefer a team named "Admin" or "System" if exists, otherwise first one
           const adminTeam = teams.find(t => t.teamName?.includes("Admin") || t.teamName?.includes("System"));
           effectiveTeam = adminTeam || teams[0];
           console.log("TaskDetailsPage - Fallback: Using generic team for submission:", effectiveTeam);
@@ -308,38 +639,34 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
     }
 
     if (!effectiveTeam?.id) {
-      // If still no team, we cannot submit (FK constraint)
-      showError("Cannot determine Team ID for submission. You must be associated with a team (or any team must exist).")
-      return
+      showError("Cannot determine Team ID for submission. You must be associated with a team.");
+      return;
     }
 
     if (!taskData?.id) {
-      showError("Task information is missing.")
-      return
+      showError("Task information is missing.");
+      return;
     }
 
-    setIsSubmitting(true)
+    setIsSubmitting(true);
 
     try {
-      // Derive grade id; lazily fetch from dashboard if still missing
-      let effectiveGradeId = taskData.gradeId ?? studentGradeId
+      let effectiveGradeId = taskData.gradeId ?? studentGradeId;
       if (!effectiveGradeId) {
         try {
-          const dashResp = await axiosInstance.get(`/Dashboard/Student/${currentUser.id}`)
-          const dash = dashResp.data
-          effectiveGradeId = dash?.studentExtension?.gradeId ?? effectiveGradeId
-          if (!studentGradeId && effectiveGradeId) setStudentGradeId(effectiveGradeId)
+          const dashResp = await axiosInstance.get(`/Dashboard/Student/${effectiveUserId}`);
+          const dash = dashResp.data;
+          effectiveGradeId = dash?.studentExtension?.gradeId ?? effectiveGradeId;
+          if (!studentGradeId && effectiveGradeId) setStudentGradeId(effectiveGradeId);
         } catch (_) { }
       }
 
-      // Fallback for Capstone Leads OR Engineers with directly assigned tasks: if still no grade, fetch any grade to satisfy constraint
       if (!effectiveGradeId && (isLeadRole || isDirectlyAssigned)) {
         try {
           const gradesResp = await axiosInstance.get('/Grades');
           const grades = gradesResp.data?.$values || gradesResp.data || [];
           if (grades.length > 0) {
             effectiveGradeId = grades[0].id || grades[0].gradeId;
-            console.log("TaskDetailsPage - Fallback: Using generic grade ID for submission:", effectiveGradeId);
           }
         } catch (err) {
           console.error("TaskDetailsPage - Failed to fetch fallback grades:", err);
@@ -347,78 +674,81 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
       }
 
       if (!effectiveGradeId) {
-        showError("Cannot determine grade for submission. Please contact your supervisor.")
-        return
+        showError("Cannot determine grade for submission. Please contact your supervisor.");
+        return;
       }
 
-      // Check if this is a resubmission (existing submission)
-      const isResubmission = taskData.submission && taskData.submission.id
-      console.log("Resubmission check:", { isResubmission, submissionId: taskData.submission?.id })
-
-      // SECURITY: Status determination is now handled by the server
-      // The server will calculate isLate based on current time and set appropriate status
-      let statusId = STATUS_CONSTANTS.TASK_SUBMITTED_ON_TIME; // Default: Submitted
-      // Note: Server will determine the correct status based on UTC time
+      const existingSubmissionId = taskData?.submission?.id || taskData?.submission?.taskSubmissionId || 0;
+      const isResubmission = Boolean(existingSubmissionId || isEditingSubmission || taskData?.submission);
 
       const payload = {
-        taskSubmissionId: isResubmission ? taskData.submission.id : 0,
+        taskSubmissionId: existingSubmissionId || 0,
         teamId: effectiveTeam.id,
-        teamLeaderId: currentUser.id,
+        teamLeaderId: effectiveUserId,
         gradeId: effectiveGradeId,
         taskId: taskData.id ?? taskData.Id,
         glink: githubLink.trim(),
         note: notes.trim() || null,
-        statusId: statusId, // Submitted or Submitted Late based on deadline
-      }
+      };
 
-      console.log("Making request:", {
-        url: `${API_BASE_URL}/TaskSubmissions`,
-        method: "POST",
-        payload,
-      })
+      console.log("Making request to /TaskSubmissions:", payload);
 
-      const response = await axiosInstance.post(`/TaskSubmissions`, payload)
+      const response = isRejectedAndOpen
+        ? await axiosInstance.post(`/TaskSubmissions/${existingSubmissionId}/resubmit`, {
+            glink: payload.glink,
+            note: payload.note,
+          })
+        : await axiosInstance.post(`/TaskSubmissions`, payload);
 
-      // SECURITY: Use server-provided isLate instead of client-side deadline checking
       const responseData = response.data;
-      const isLate = responseData.isLate || false;
-      const message = isResubmission
+      const returnedStatusId = responseData?.statusId ?? responseData?.submission?.statusId;
+      const isLate = responseData?.isLate
+        ?? [STATUS_CONSTANTS.TASK_SUBMITTED_LATE, STATUS_CONSTANTS.TASK_RESUBMITTED_LATE].includes(Number(returnedStatusId));
+      const successMessage = isEditingSubmission
+        ? (isLate ? "Submission updated (marked late)" : "Submission updated successfully!")
+        : isResubmission
         ? (isLate ? "Task resubmitted late!" : "Task resubmitted successfully!")
         : (isLate ? "Task submitted late!" : "Task submitted successfully!");
 
-      showSuccess(message)
-      setShowSubmitModal(false)
-      setGithubLink("")
-      setNotes("")
+      showSuccess(successMessage);
+      setShowSubmitModal(false);
+      setIsEditingSubmission(false);
 
-      // Update the local task data with new submission info
-      if (taskData && isResubmission) {
-        // SECURITY: Use server-provided isLate instead of client-side deadline checking
-        taskData.status = isLate ? "Submitted Late" : "Submitted"
-        taskData.submission = {
-          ...taskData.submission,
-          glink: githubLink.trim(),
-          note: notes.trim() || null,
-          statusId: isLate ? STATUS_CONSTANTS.TASK_SUBMITTED_LATE : STATUS_CONSTANTS.TASK_SUBMITTED_ON_TIME,
-        }
+      const newStatusId = returnedStatusId ?? (isLate ? STATUS_CONSTANTS.TASK_SUBMITTED_LATE : STATUS_CONSTANTS.TASK_SUBMITTED_ON_TIME);
+      const newStatus = isLate ? "Submitted Late" : "Submitted";
+
+      const updatedSubmission = {
+        ...(taskData?.submission || {}),
+        id: responseData?.submissionId || responseData?.submission?.taskSubmissionId || existingSubmissionId || taskData?.submission?.id || 1,
+        taskSubmissionId: responseData?.submissionId || responseData?.submission?.taskSubmissionId || existingSubmissionId || taskData?.submission?.id || 1,
+        taskId: taskData?.id,
+        teamId: effectiveTeam.id,
+        teamLeaderId: effectiveUserId,
+        glink: githubLink.trim(),
+        note: notes.trim() || null,
+        statusId: newStatusId,
+        isOpenForResubmission: false,
+        updatedAt: new Date().toISOString(),
+        feedback: null
+      };
+
+      if (taskData) {
+        setLocalTaskData(prev => ({
+          ...prev,
+          status: newStatus,
+          statusId: newStatusId,
+          isLate,
+          submission: updatedSubmission
+        }));
       }
-
-      // Refresh the page to show updated data
-      window.location.reload()
     } catch (error) {
       console.error("Submission error:", error);
-      const errorMessage = error.response?.data?.error || error.response?.data || error.message || "Unknown error";
+      const errorMessage = error.response?.data?.error || error.response?.data?.message || error.response?.data || error.message || "Unknown error";
       showError(`Error submitting: ${typeof errorMessage === 'object' ? JSON.stringify(errorMessage) : errorMessage}`);
     } finally {
-      setIsSubmitting(false)
+      setIsSubmitting(false);
     }
-  }
-
-  const handleModalClose = () => {
-    setShowSubmitModal(false)
-    setGithubLink("")
-    setNotes("")
-  }
+  };
 
   // Countdown timer effect
   useEffect(() => {
@@ -427,13 +757,14 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
 
       try {
         // Parse the UTC date string and convert to Cairo timezone for countdown calculation
-        const utcDate = parseISO(deadlineString);
-        // Create a new date object and set it to Cairo timezone
-        const cairoDeadline = new Date(utcDate.toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
-
+        const utcDate = parseApiDate(deadlineString);
+        if (!utcDate) {
+          setRemainingTime("Error calculating deadline");
+          return;
+        }
         const interval = setInterval(() => {
           const now = new Date();
-          const diff = cairoDeadline - now;
+          const diff = utcDate - now;
 
           if (diff <= 0) {
             setRemainingTime("Deadline Passed");
@@ -470,7 +801,7 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
 
   // Pre-fill form with existing submission data for resubmission
   useEffect(() => {
-    if (taskData?.submission && taskData.status === "Rejected") {
+    if (taskData?.submission && Number(taskData.submission.statusId) === STATUS_CONSTANTS.TASK_REJECTED) {
       setGithubLink(taskData.submission.glink || "")
       setNotes(taskData.submission.note || "")
     }
@@ -665,8 +996,19 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
           <div className="task-title-section">
             <div className="task-title-row">
               <h2>{taskData.title || taskData.taskName || `Task ${taskData.id || "Unknown"}`}</h2>
-
             </div>
+            {taskData.isInternal && (
+              <div
+                className="task-status-badge"
+                style={{
+                  color: "#1d4ed8",
+                  backgroundColor: "#eff6ff",
+                  border: "1px solid #bfdbfe",
+                }}
+              >
+                Internal Task
+              </div>
+            )}
             <div
               className="task-status-badge"
               style={{
@@ -677,6 +1019,11 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
               {getStatusIcon(getCurrentStatus(taskData))}
               {getCurrentStatus(taskData)}
             </div>
+            {(taskData.isResubmitted || [99, 100].includes(Number(taskData.resubmissionStatusId || taskData.submission?.resubmissionStatusId))) && (
+              <div className="task-status-badge" style={{ color: Number(taskData.resubmissionStatusId || taskData.submission?.resubmissionStatusId) === 100 ? '#b91c1c' : '#1d4ed8', backgroundColor: Number(taskData.resubmissionStatusId || taskData.submission?.resubmissionStatusId) === 100 ? '#fee2e2' : '#dbeafe' }}>
+                {getResubmissionStatusText(taskData.resubmissionStatusId || taskData.submission?.resubmissionStatusId)}
+              </div>
+            )}
           </div>
 
           {/* Deadline Countdown - Most Important */}
@@ -704,7 +1051,6 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
               </div>
             </div>
             <p className="countdown-text">{remainingTime}</p>
-
           </div>
 
           {/* Essential Task Information */}
@@ -715,109 +1061,279 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
                 {taskData.description || taskData.taskDescription || "No description available for this task."}
               </p>
 
-              {/* Submit Button - Show for any task that can be submitted (pending, rejected, or not yet submitted) */}
-              {(getCurrentStatus(taskData) === "Pending" || getCurrentStatus(taskData) === "Rejected" ||
-                getCurrentStatus(taskData) === "Deadline Passed" ||
-                (!taskData.submission && getCurrentStatus(taskData) !== "Submitted On Time" && getCurrentStatus(taskData) !== "Submitted Late" &&
-                  getCurrentStatus(taskData) !== "Submitted Very Late" && getCurrentStatus(taskData) !== "Completed" &&
-                  getCurrentStatus(taskData) !== "Completed Late" && getCurrentStatus(taskData) !== "Completed Very Late")) && (
-                  <div className="submit-section">
-                    <button
-                      className="submit-task-btn"
-                      onClick={() => setShowSubmitModal(true)}
-                      disabled={!isTeamLeader && !isLeadRole && !isDirectlyAssigned}
-                      title={
-                        (!isTeamLeader && !isLeadRole && !isDirectlyAssigned)
-                          ? "Only team leaders or assigned users can submit tasks"
-                          : getCurrentStatus(taskData) === "Rejected"
-                            ? "Resubmit task"
-                            : getCurrentStatus(taskData) === "Deadline Passed"
-                              ? "Submit task late"
-                              : "Submit task"
-                      }
+              {/* Internal Task Information & Deliverable */}
+              {taskData.isInternal ? (
+                <>
+                  {taskData.assignedToName && (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        padding: "10px 16px",
+                        background: "#f8fafc",
+                        borderRadius: "8px",
+                        border: "1px solid #e2e8f0",
+                        marginTop: "16px",
+                      }}
                     >
-                      {(isTeamLeader || isLeadRole || isDirectlyAssigned)
-                        ? getCurrentStatus(taskData) === "Rejected"
-                          ? "Resubmit Task"
-                          : getCurrentStatus(taskData) === "Deadline Passed"
-                            ? "Submit Task Late"
-                            : "Submit Task"
-                        : "Submit Task (Leader Only)"}
-                    </button>
-                    {(!isTeamLeader && !isLeadRole && !isDirectlyAssigned) && <p className="submit-note">Only team leaders or assigned users can submit tasks for their team.</p>}
-                    {taskData.status === "Rejected" && (
-                      <p className="resubmit-note">This task was rejected. You can resubmit with corrections.</p>
-                    )}
-                    {(getCurrentStatus(taskData) === "Submitted Late" || getCurrentStatus(taskData) === "Submitted Very Late") && (
-                      <p className="late-submission-note" style={{ color: "#e53e3e", backgroundColor: "#fff5f5", padding: "8px 12px", borderRadius: "6px", border: "1px solid #fed7d7" }}>
-                        ⏰ This task was submitted after the deadline. Late submissions may affect your grade.
-                      </p>
-                    )}
-                    {(getCurrentStatus(taskData) === "Completed Late" || getCurrentStatus(taskData) === "Completed Very Late") && (
-                      <p className="late-completion-note" style={{ color: "#d69e2e", backgroundColor: "#fffaf0", padding: "8px 12px", borderRadius: "6px", border: "1px solid #fed7d7" }}>
-                        ⏰ This task was completed after the deadline. Late completions may affect your grade.
-                      </p>
-                    )}
-                    {getCurrentStatus(taskData) === "Deadline Passed" && (
-                      <p className="late-submission-warning" style={{ color: "#e53e3e", backgroundColor: "#fff5f5", padding: "8px 12px", borderRadius: "6px", border: "1px solid #fed7d7" }}>
-                        ⏰ This task is overdue. You can still submit it, but it will be marked as late and may affect your grade.
-                      </p>
-                    )}
-                  </div>
-                )}
+                      <User size={18} style={{ color: "#2563eb" }} />
+                      <span style={{ fontSize: "14px", color: "#475569", fontWeight: 500 }}>
+                        Assigned Member:
+                      </span>
+                      <span style={{ fontSize: "14px", color: "#0f172a", fontWeight: 600 }}>
+                        {taskData.assignedToName}
+                      </span>
+                      {taskData.teamName && (
+                        <span style={{ fontSize: "13px", color: "#64748b", marginLeft: "auto" }}>
+                          {taskData.teamName}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
-              {/* Show submission info if task is submitted, completed, or rejected (including late submissions) */}
-              {(getCurrentStatus(taskData) === "Submitted On Time" || getCurrentStatus(taskData) === "Submitted Late" || getCurrentStatus(taskData) === "Submitted Very Late" || getCurrentStatus(taskData) === "Completed" || getCurrentStatus(taskData) === "Completed Late" || getCurrentStatus(taskData) === "Completed Very Late" || getCurrentStatus(taskData) === "Rejected") &&
-                taskData.submission && (
-                  <div className="submission-info">
-                    <h4>Submission Details</h4>
-                    <div className="submission-details">
-                      <div className="submission-detail-item">
-                        <div className="detail-icon">
-                          <Github size={20} />
-                        </div>
-                        <div className="detail-content">
-                          <span className="detail-label">Task Link:</span>
-                          <a href={taskData.submission.glink} target="_blank" rel="noreferrer" className="detail-link">
-                            {taskData.submission.glink}
-                          </a>
-                        </div>
+                  {/* Internal Task Submission Flow (Details page is the sole link submission route) */}
+                  {!hasSubmittedLink ? (
+                    <div className="submit-section" style={{ marginTop: "20px" }}>
+                      <button
+                        type="button"
+                        className="submit-task-btn"
+                        onClick={handleOpenSubmitModal}
+                        disabled={!canAddInternalLink}
+                        title={
+                          !canAddInternalLink
+                            ? (internalDisabledReason || "You cannot submit this task")
+                            : isInternalDeadlinePassed
+                            ? "Submit deliverable late"
+                            : "Submit task deliverable"
+                        }
+                      >
+                        {canAddInternalLink
+                          ? (isInternalDeadlinePassed ? "Submit Task Deliverable Late" : "Submit Task Deliverable")
+                          : "Submit Deliverable (Assigned Member Only)"}
+                      </button>
+                      {!canAddInternalLink && internalDisabledReason && (
+                        <p className="submit-note">{internalDisabledReason}</p>
+                      )}
+                      {isInternalDeadlinePassed && canAddInternalLink && (
+                        <p
+                          className="late-submission-warning"
+                          style={{
+                            color: "#e53e3e",
+                            backgroundColor: "#fff5f5",
+                            padding: "8px 12px",
+                            borderRadius: "6px",
+                            border: "1px solid #fed7d7",
+                            marginTop: "10px",
+                          }}
+                        >
+                          ⏰ The internal deadline has passed. You can still submit your link, but your status will be recorded as late.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="submit-section already-submitted-section" style={{ marginTop: "20px" }}>
+                        <button
+                          type="button"
+                          className="submit-task-btn edit-submission-btn"
+                          onClick={handleOpenEditModal}
+                          disabled={!canEditInternalLink}
+                          title={
+                            !canEditInternalLink
+                              ? (internalDisabledReason || "Editing is disabled")
+                              : "Edit your submitted deliverable link"
+                          }
+                        >
+                          <Pencil size={15} />
+                          <span>Edit Deliverable Link</span>
+                        </button>
+                        <p className="submission-edit-hint">
+                          {effectiveIsLeader
+                            ? "Team Leaders can edit or update task links anytime before or after the internal deadline."
+                            : isInternalDeadlinePassed
+                            ? "The internal deadline has passed. Submission editing is locked for members. Only the Team Leader can update it."
+                            : "You can update your link and notes until the internal deadline."}
+                        </p>
                       </div>
 
-                      {taskData.submission.note && (
-                        <div className="submission-detail-item">
-                          <div className="detail-icon">
-                            <StickyNote size={20} />
+                      <div className="submission-info" style={{ marginTop: "20px" }}>
+                        <h4>Submission Details</h4>
+                        <div className="submission-details">
+                          <div className="submission-detail-item">
+                            <div className="detail-icon">
+                              <SubmissionLinkIcon url={taskData.submissionLink || taskData.submission?.glink} size={20} />
+                            </div>
+                            <div className="detail-content">
+                              <span className="detail-label">Deliverable URL:</span>
+                              <a
+                                href={formatExternalUrl(taskData.submissionLink || taskData.submission?.glink)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="detail-link"
+                              >
+                                {taskData.submissionLink || taskData.submission?.glink}
+                              </a>
+                            </div>
                           </div>
-                          <div className="detail-content">
-                            <span className="detail-label">Notes:</span>
-                            <span className="detail-valuee">{taskData.submission.note}</span>
-                          </div>
+
+                          {(taskData.note || taskData.progressNotes || taskData.submission?.note) && (
+                            <div className="submission-detail-item">
+                              <div className="detail-icon">
+                                <StickyNote size={20} />
+                              </div>
+                              <div className="detail-content">
+                                <span className="detail-label">Notes:</span>
+                                <span className="detail-valuee">
+                                  {taskData.note || taskData.progressNotes || taskData.submission?.note}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
+                          {(taskData.feedback || taskData.leaderComment || taskData.submission?.feedback) && (
+                            <div className="submission-detail-item">
+                              <div className="detail-icon">
+                                <MessageSquare size={20} />
+                              </div>
+                              <div className="detail-content">
+                                <span className="detail-label">Leader Feedback / Changes:</span>
+                                <span className="detail-valuee">
+                                  {taskData.feedback || taskData.leaderComment || taskData.submission?.feedback}
+                                </span>
+                              </div>
+                            </div>
+                          )}
                         </div>
+                      </div>
+                    </>
+                  )}
+                </>
+              ) : (
+                /* Regular class task submission section */
+                <>
+                  {/* If NOT yet submitted: Show Submit Task button */}
+                  {!taskData.submission && (
+                    <div className="submit-section">
+                      <button
+                        className="submit-task-btn"
+                        onClick={handleOpenSubmitModal}
+                        disabled={!canSubmitOrEdit}
+                        title={
+                          !canSubmitOrEdit
+                            ? "Only the team leader can submit tasks"
+                            : getCurrentStatus(taskData) === "Deadline Passed"
+                            ? "Submit task late"
+                            : "Submit task"
+                        }
+                      >
+                        {canSubmitOrEdit
+                          ? getCurrentStatus(taskData) === "Deadline Passed"
+                            ? "Submit Task Late"
+                            : "Submit Task"
+                          : "Submit Task (Team Leader Only)"}
+                      </button>
+                      {!canSubmitOrEdit && (
+                        <p className="submit-note">Only the team leader can submit tasks for the team.</p>
                       )}
-
-                      {isStudent(user) && (
-                        <div className="submission-detail-item">
-                          <div className="detail-icon">
-                            <MessageSquare size={20} />
-                          </div>
-                          <div className="detail-content">
-                            <span className="detail-label">Reviewer Feedback:</span>
-                            <span className="detail-valuee">
-                              {taskData.submission.feedback &&
-                                taskData.submission.feedback.trim() &&
-                                taskData.submission.feedback !== "8"
-                                ? taskData.submission.feedback
-                                : "No feedback provided yet"}
-                            </span>
-                          </div>
-                        </div>
+                      {getCurrentStatus(taskData) === "Deadline Passed" && (
+                        <p className="late-submission-warning" style={{ color: "#e53e3e", backgroundColor: "#fff5f5", padding: "8px 12px", borderRadius: "6px", border: "1px solid #fed7d7" }}>
+                          ⏰ This task is overdue. You can still submit it, but it will be marked as late and may affect your grade.
+                        </p>
                       )}
-
-
                     </div>
-                  </div>
-                )}
+                  )}
+
+                  {/* If ALREADY submitted: Show Edit Submission action */}
+                  {Boolean(taskData.submission) && (
+                    <div className="submit-section already-submitted-section">
+                      <button
+                        type="button"
+                        className="submit-task-btn edit-submission-btn"
+                        onClick={handleOpenEditModal}
+                        disabled={!canEditSubmission}
+                        title={
+                          isTaskDeadlinePassed && !isRejectedAndOpen
+                            ? "The task deadline has passed"
+                            : canSubmitOrEdit
+                            ? "Edit your submitted task deliverable"
+                            : "Only the team leader can edit submissions"
+                        }
+                      >
+                        <Pencil size={15} />
+                        <span>{Number(taskData.submission?.statusId) === STATUS_CONSTANTS.TASK_REJECTED ? "Resubmit Task" : "Edit Submission"}</span>
+                      </button>
+                      <p className="submission-edit-hint">
+                        {isTaskDeadlinePassed && !isRejectedAndOpen
+                          ? "The deadline has passed. Submission editing is disabled."
+                          : isRejectedAndOpen
+                          ? "This task was rejected. The team leader can resubmit corrections even though the original deadline passed."
+                          : "The team leader can update the link or notes until the deadline."}
+                      </p>
+                      {(getCurrentStatus(taskData) === "Submitted Late" || getCurrentStatus(taskData) === "Submitted Very Late") && (
+                        <p className="late-submission-note" style={{ color: "#e53e3e", backgroundColor: "#fff5f5", padding: "8px 12px", borderRadius: "6px", border: "1px solid #fed7d7" }}>
+                          ⏰ This task was submitted after the deadline. Late submissions may affect your grade.
+                        </p>
+                      )}
+                      {(getCurrentStatus(taskData) === "Completed Late" || getCurrentStatus(taskData) === "Completed Very Late") && (
+                        <p className="late-completion-note" style={{ color: "#d69e2e", backgroundColor: "#fffaf0", padding: "8px 12px", borderRadius: "6px", border: "1px solid #fed7d7" }}>
+                          ⏰ This task was completed after the deadline. Late completions may affect your grade.
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Show submission info if task has submission details */}
+                  {Boolean(taskData.submission) && (
+                    <div className="submission-info">
+                      <h4>Submission Details</h4>
+                      <div className="submission-details">
+                        <div className="submission-detail-item">
+                          <div className="detail-icon">
+                            <SubmissionLinkIcon url={taskData.submission.glink} size={20} />
+                          </div>
+                          <div className="detail-content">
+                            <span className="detail-label">Task Link:</span>
+                            <a href={formatExternalUrl(taskData.submission.glink)} target="_blank" rel="noreferrer" className="detail-link">
+                              {taskData.submission.glink}
+                            </a>
+                          </div>
+                        </div>
+
+                        {taskData.submission.note && (
+                          <div className="submission-detail-item">
+                            <div className="detail-icon">
+                              <StickyNote size={20} />
+                            </div>
+                            <div className="detail-content">
+                              <span className="detail-label">Notes:</span>
+                              <span className="detail-valuee">{taskData.submission.note}</span>
+                            </div>
+                          </div>
+                        )}
+
+                        {isStudent(user) && (
+                          <div className="submission-detail-item">
+                            <div className="detail-icon">
+                              <MessageSquare size={20} />
+                            </div>
+                            <div className="detail-content">
+                              <span className="detail-label">Reviewer Feedback:</span>
+                              <span className="detail-valuee">
+                                {taskData.submission.feedback &&
+                                  taskData.submission.feedback.trim() &&
+                                  taskData.submission.feedback !== "8"
+                                  ? taskData.submission.feedback
+                                  : "No feedback provided yet"}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
 
             {/* Key Details Only */}
@@ -858,10 +1374,12 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
 
               {taskData.githubLink && (
                 <div className="detail-item">
-                  <Github size={16} />
-                  <span className="detail-label">Repository:</span>
-                  <a href={taskData.githubLink} target="_blank" rel="noopener noreferrer" className="detail-link">
-                    View on GitHub
+                  <SubmissionLinkIcon url={taskData.githubLink} size={16} />
+                  <span className="detail-label">
+                    {getLinkType(taskData.githubLink) === "github" ? "Repository:" : "Task Link:"}
+                  </span>
+                  <a href={formatExternalUrl(taskData.githubLink)} target="_blank" rel="noopener noreferrer" className="detail-link">
+                    {getLinkType(taskData.githubLink) === "github" ? "View on GitHub" : "Open Link"}
                   </a>
                 </div>
               )}
@@ -870,25 +1388,31 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
         </div>
       </div>
 
-      {/* Submit Modal */}
+      {/* Submit / Edit Modal */}
       {showSubmitModal && (
-        <div className="submit-modal-overlay" onClick={handleModalClose}>
-          <div className="submit-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="submit-modal-overlay">
+          <div className="submit-modal">
             <div className="submit-modal-header">
-              <h3>{taskData.status === "Rejected" ? "Resubmit Task" : "Submit Task"}</h3>
+              <h3>
+                {isEditingSubmission
+                  ? "Edit Task Submission"
+                  : taskData?.status === "Rejected"
+                  ? "Resubmit Task"
+                  : "Submit Task"}
+              </h3>
               <button className="close-modal-btn" onClick={handleModalClose}>
                 <X size={20} />
               </button>
             </div>
             <div className="submit-modal-content">
               <div className="form-group">
-                <label htmlFor="githubLink">GitHub Repository Link *</label>
+                <label htmlFor="githubLink">Task Link *</label>
                 <input
                   type="url"
                   id="githubLink"
                   value={githubLink}
                   onChange={(e) => setGithubLink(e.target.value)}
-                  placeholder="https://github.com/username/repository"
+                  placeholder="https://..."
                   className="github-input"
                 />
               </div>
@@ -908,7 +1432,13 @@ const TaskDetailsPage = ({ setCurrentPage, selectedTask, task, phase, previousPa
                   Cancel
                 </button>
                 <button className="submit-btn" onClick={handleSubmit} disabled={isSubmitting || !githubLink.trim()}>
-                  {isSubmitting ? "Submitting..." : taskData.status === "Rejected" ? "Resubmit" : "Submit"}
+                  {isSubmitting
+                    ? "Saving..."
+                    : isEditingSubmission
+                    ? "Save Changes"
+                    : taskData?.status === "Rejected"
+                    ? "Resubmit"
+                    : "Submit"}
                 </button>
               </div>
             </div>

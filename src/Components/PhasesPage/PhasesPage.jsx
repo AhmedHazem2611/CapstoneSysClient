@@ -1,10 +1,12 @@
 import { useState, useEffect } from "react";
 import { useNotification } from "../../contexts/NotificationContext";
 import { format, parseISO } from "date-fns";
-import { AlertTriangle, Clock, CheckCircle, Upload, X } from "lucide-react";
+import { AlertTriangle, Clock, CheckCircle, Upload, X, Calendar } from "lucide-react";
 import { STATUS_CONSTANTS, StatusHelpers } from "../../utils/statusConstants";
+import { getEffectiveTaskStatusId } from "../../utils/taskStatus";
 import { axiosInstance } from "../../utils/authService";
 import { getCurrentWeekNumber, getWeekDateRange, groupTasksByWeek } from "../../utils/weekUtils";
+import { formatCairoDateTime, parseApiDate } from "../../utils/dateTime";
 import "./PhasesPage.css";
 
 const PhasesPage = ({ setCurrentPage, setSelectedTask, currentUserId = null, user = null }) => {
@@ -16,7 +18,7 @@ const PhasesPage = ({ setCurrentPage, setSelectedTask, currentUserId = null, use
   const { showError } = useNotification();
 
   // Use the passed currentUserId or fall back to user.id
-  const effectiveUserId = currentUserId || user?.id;
+  const effectiveUserId = currentUserId || user?.id || user?.Id || user?.accountId || user?.AccountId;
 
   // Function to format UTC dates to Cairo timezone
   const formatCairoDate = (dateString) => {
@@ -24,13 +26,7 @@ const PhasesPage = ({ setCurrentPage, setSelectedTask, currentUserId = null, use
 
     try {
       // Parse the UTC date string
-      const utcDate = parseISO(dateString)
-
-      // Use browser's timezone conversion for Cairo time
-      const cairoTime = new Date(utcDate.toLocaleString("en-US", { timeZone: "Africa/Cairo" }))
-
-      // Format using date-fns with clear AM/PM display
-      return format(cairoTime, "MMM dd, yyyy, hh:mm a")
+      return formatCairoDateTime(dateString)
     } catch (error) {
       console.error("Error formatting date:", error)
       return "Invalid date"
@@ -46,10 +42,10 @@ const PhasesPage = ({ setCurrentPage, setSelectedTask, currentUserId = null, use
     if (!deadlineString) return null
 
     try {
-      const utcDate = parseISO(deadlineString)
-      const cairoDeadline = new Date(utcDate.toLocaleString("en-US", { timeZone: "Africa/Cairo" }))
+      const utcDate = parseApiDate(deadlineString)
+      if (!utcDate) return null
       const now = new Date()
-      const diff = cairoDeadline - now
+      const diff = utcDate - now
 
       if (diff <= 0) return null // Deadline has passed
 
@@ -194,16 +190,17 @@ const PhasesPage = ({ setCurrentPage, setSelectedTask, currentUserId = null, use
 
         // Determine status based on submission and deadline using StatusHelpers
         let status = "Pending"; // Default status
-        let statusId = STATUS_CONSTANTS.TASK_PENDING;
+        let statusId = task.statusId ?? STATUS_CONSTANTS.TASK_PENDING;
         let isPendingTask = false;
 
         if (submission) {
-          statusId = submission.statusId;
+          statusId = getEffectiveTaskStatusId(task, submission);
           const effectiveIsLate = task.isLate || false;
-          status = StatusHelpers.getStatusText(submission.statusId, task.taskDeadline, false, effectiveIsLate, submission.createdAt || submission.submittedDate);
+          status = StatusHelpers.getStatusText(statusId, task.taskDeadline, false, effectiveIsLate, submission.createdAt || submission.submittedDate);
         } else {
           // No submission exists - use server-provided isLate or client-side check
           isPendingTask = true;
+          statusId = STATUS_CONSTANTS.TASK_PENDING;
           const clientLate = getTimeRemaining(task.taskDeadline) === null;
           const effectiveIsLate = task.isLate || clientLate;
           status = StatusHelpers.getStatusText(STATUS_CONSTANTS.TASK_PENDING, task.taskDeadline, true, effectiveIsLate);
@@ -226,6 +223,9 @@ const PhasesPage = ({ setCurrentPage, setSelectedTask, currentUserId = null, use
           weekId: task.weekId, // Use weekId
           weekTitle: task.weekTitle, // Use weekTitle
           submission: submission
+          , resubmissionStatusId: submission?.resubmissionStatusId ?? task.resubmissionStatusId
+          , isResubmitted: Boolean(submission?.isResubmitted ?? task.isResubmitted) || [99, 100].includes(Number(submission?.resubmissionStatusId ?? task.resubmissionStatusId))
+          , isResubmittedLate: Boolean(submission?.isResubmittedLate ?? task.isResubmittedLate) || Number(submission?.resubmissionStatusId ?? task.resubmissionStatusId) === 100
         };
       });
 
@@ -309,11 +309,16 @@ const PhasesPage = ({ setCurrentPage, setSelectedTask, currentUserId = null, use
 
   if (loading) return (
     <div className="phases-page">
-      <div className="phases-page-header">
-        <h1 className="phases-page-title">My Project Tasks</h1>
+      <div className="phases-hero">
+        <div className="phases-hero-content">
+          <h1 className="phases-hero-title">My Weekly Tasks</h1>
+          <p className="phases-hero-subtitle">Loading tasks...</p>
+        </div>
       </div>
-      <div className="loading-container">
-        <p>Loading your tasks...</p>
+      <div className="phases-content">
+        <div className="loading-container">
+          <p>Loading your tasks...</p>
+        </div>
       </div>
     </div>
   );
@@ -322,18 +327,23 @@ const PhasesPage = ({ setCurrentPage, setSelectedTask, currentUserId = null, use
   if (!userTeam) {
     return (
       <div className="phases-page">
-        <div className="phases-page-header">
-          <h1 className="phases-page-title">My Project Tasks</h1>
+        <div className="phases-hero">
+          <div className="phases-hero-content">
+            <h1 className="phases-hero-title">My Weekly Tasks</h1>
+            <p className="phases-hero-subtitle">No Team Assigned</p>
+          </div>
         </div>
-        <div className="no-team-message">
-          <AlertTriangle size={48} style={{ color: '#f59e0b', marginBottom: '16px' }} />
-          <h3 style={{ color: '#dc2626', marginBottom: '8px' }}>No Team Assigned</h3>
-          <p style={{ color: '#6b7280', marginBottom: '12px' }}>
-            You are not currently assigned to any team.
-          </p>
-          <p style={{ color: '#9ca3af', fontSize: '14px' }}>
-            Please contact your instructor or administrator to be assigned to a team.
-          </p>
+        <div className="phases-content">
+          <div className="no-team-message">
+            <AlertTriangle size={48} style={{ color: '#f59e0b', marginBottom: '16px' }} />
+            <h3 style={{ color: '#dc2626', marginBottom: '8px' }}>No Team Assigned</h3>
+            <p style={{ color: '#6b7280', marginBottom: '12px' }}>
+              You are not currently assigned to any team.
+            </p>
+            <p style={{ color: '#9ca3af', fontSize: '14px' }}>
+              Please contact your instructor or administrator to be assigned to a team.
+            </p>
+          </div>
         </div>
       </div>
     )
@@ -341,20 +351,16 @@ const PhasesPage = ({ setCurrentPage, setSelectedTask, currentUserId = null, use
 
   return (
     <div className="phases-page">
-      <div className="phases-page-header">
-        <h1 className="phases-page-title">My Project Tasks</h1>
-        {userTeam && (
-          <div className="team-info">
-            <span className="team-name">Team: {userTeam.teamName}</span>
-          </div>
-        )}
+      <div className="phases-hero">
+        <div className="phases-hero-content">
+          <h1 className="phases-hero-title">My Weekly Tasks</h1>
+          {userTeam && (
+            <p className="phases-hero-subtitle">Team: {userTeam.teamName}</p>
+          )}
+        </div>
       </div>
 
-      <div className="phases-weeks">
-        <div className="phases-weeks-header">
-          <h2>My Weekly Tasks</h2>
-          {/* We can determine current week dynamically if needed, or just show list */}
-        </div>
+      <div className="phases-content">
         {tasks.length === 0 ? (
           <div className="no-tasks">
             <p>No tasks found for your grade.</p>
@@ -380,14 +386,20 @@ const PhasesPage = ({ setCurrentPage, setSelectedTask, currentUserId = null, use
                       {week.weekTitle}
                       {isCurrent && <span className="current-badge">Current</span>}
                       {isCompleted && <span className="completed-badge">✓ Completed</span>}
+                      {weekTasks.length > 3 && (
+                        <span className="tasks-count-badge">{weekTasks.length} tasks</span>
+                      )}
                     </h3>
                     <div className="week-dates">
                       {format(startDate, 'MMM dd')} - {format(endDate, 'MMM dd, yyyy')}
                     </div>
                   </div>
-                  <div className="week-tasks">
+                  <div className={`week-tasks ${weekTasks.length > 3 ? 'week-tasks-scrollable' : ''}`}>
                     {weekTasks.length === 0 ? (
-                      <div className="week-empty">No tasks this week</div>
+                      <div className="week-empty">
+                        <Calendar size={24} />
+                        <span>No tasks this week</span>
+                      </div>
                     ) : weekTasks.map(task => {
                       const timeRemaining = getTimeRemaining(task.deadline)
                       const isClientLate = timeRemaining === null

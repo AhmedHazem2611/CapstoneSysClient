@@ -11,20 +11,21 @@ import { useState, useEffect } from "react"
 import { Search, Users, Building, Grid, ChevronLeft, AlertTriangle, FileText } from "lucide-react"
 import { useNotification } from "../../contexts/NotificationContext"
 import { API_BASE_URL } from '../../config/apiConfig.js';
-import { parseISO, format } from "date-fns"
 import { isStudent, isEngineer } from "../../utils/roleUtils"
 import { STATUS_CONSTANTS, StatusHelpers } from "../../utils/statusConstants"
+import { getEffectiveTaskStatusId } from "../../utils/taskStatus"
 import { filterTasksForTeam, getTaskAssignmentType } from "../../utils/taskFiltering";
 import { axiosInstance } from "../../utils/authService";
 import TaskDetailsDialog from "../TaskDetailsDialog/TaskDetailsDialog";
+import { formatCairoDateTime, formatCairoDateOnly, parseApiDate } from "../../utils/dateTime"
 import "./TeamsProgress.css"
 
-const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) => {
+const TeamsProgress = ({ currentUserId = null, user = null }) => {
+  const sameId = (left, right) => left != null && right != null && String(left) === String(right)
   const [teams, setTeams] = useState([])
   const [tasks, setTasks] = useState([])
   const [submissions, setSubmissions] = useState([])
   const [grades, setGrades] = useState([])
-  const [classes, setClasses] = useState([])
   const [teamMembers, setTeamMembers] = useState([])
   const [loading, setLoading] = useState(true)
   const [selectedTeam, setSelectedTeam] = useState(null)
@@ -34,18 +35,18 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
   const [studentTeam, setStudentTeam] = useState(null)
   const [assignedClasses, setAssignedClasses] = useState([])
   const [selectedTaskDetails, setSelectedTaskDetails] = useState(null)
-  const { showError, showSuccess } = useNotification()
+  const { showError } = useNotification()
 
   useEffect(() => {
     fetchData()
-  }, [])
+  }, [user, currentUserId])
 
   const fetchData = async () => {
     try {
       setLoading(true)
 
       // Get current user ID from user object
-      const currentUserId = user?.id
+      const currentUserId = user?.id || user?.Id || user?.accountId || user?.AccountId
 
       // Determine which teams endpoint to use based on user role
       let teamsEndpoint = `${API_BASE_URL}/Teams`
@@ -133,11 +134,11 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
       // Process teams with class and grade info (using same approach as ViewTasks)
       const processedTeams = teamsData.map((team) => {
         // Find the class to get grade information
-        const classInfo = classesData.find((c) => c.id === (team.classId ?? team.ClassId))
+        const classInfo = classesData.find((c) => sameId(c.id ?? c.Id, team.classId ?? team.ClassId))
         
         // Get team members for this team
         const teamMembers = teamMembersData
-          .filter((tm) => tm.teamId === (team.teamId ?? team.id ?? team.Id))
+          .filter((tm) => sameId(tm.teamId ?? tm.TeamId, team.teamId ?? team.id ?? team.Id))
           .map((tm) => ({
             id: tm.teamMemberAccountId || tm.TeamMemberAccountId,
             fullName: tm.memberName || tm.MemberName || `Member ${tm.teamMemberAccountId || tm.TeamMemberAccountId}`,
@@ -247,7 +248,7 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
         } else {
           setAssignedClasses([])
         }
-      } catch (e) {
+      } catch {
         setAssignedClasses([])
       }
 
@@ -255,14 +256,13 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
       setTasks(processedTasks)
       setSubmissions(processedSubmissions)
       setGrades(gradesData)
-      setClasses(classesData)
       setTeamMembers(processedTeamMembers)
 
       // If user is a student, find their team and set it automatically
       if (isStudent(user) && currentUserId) {
         const userTeamMember = processedTeamMembers.find(tm => tm.id === currentUserId)
         if (userTeamMember) {
-          const userTeam = processedTeams.find(team => team.id === userTeamMember.teamId)
+          const userTeam = processedTeams.find(team => sameId(team.id, userTeamMember.teamId))
           if (userTeam) {
             setStudentTeam(userTeam)
             setSelectedTeam(userTeam)
@@ -334,10 +334,10 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
     if (!deadlineString) return null
     
     try {
-      const utcDate = parseISO(deadlineString)
-      const cairoDeadline = new Date(utcDate.toLocaleString("en-US", { timeZone: "Africa/Cairo" }))
+      const utcDate = parseApiDate(deadlineString)
+      if (!utcDate) return null
       const now = new Date()
-      const diff = cairoDeadline - now
+      const diff = utcDate - now
       
       if (diff <= 0) return null // Deadline has passed
       
@@ -360,7 +360,7 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
   // Always rely on server-side validation for security
 
   const getTaskStatus = (taskId, teamId) => {
-    const submission = submissions.find((s) => s.taskId === taskId && s.teamId === teamId)
+    const submission = submissions.find((s) => sameId(s.taskId, taskId) && sameId(s.teamId, teamId))
     const task = tasks.find((t) => t.id === taskId)
 
     // Default status is "Pending" (like PhasesPage)
@@ -374,8 +374,11 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
       // Check if submission is more than 3 days late
       let isVeryLate = false
       if (task?.deadline && submission.createdAt) {
-        const deadlineDate = new Date(task.deadline)
-        const submissionDate = new Date(submission.createdAt)
+        const deadlineDate = parseApiDate(task.deadline)
+        const submissionDate = parseApiDate(submission.createdAt)
+        if (!deadlineDate || !submissionDate) {
+          return status
+        }
         const daysLate = Math.ceil((submissionDate - deadlineDate) / (1000 * 60 * 60 * 24))
         isVeryLate = daysLate > 3
         
@@ -486,7 +489,7 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
     if (!dateString) return "Not specified"
 
     try {
-      return format(parseISO(dateString), "MMM dd, yyyy hh:mm a")
+      return formatCairoDateTime(dateString)
     } catch (error) {
       console.error("Failed to format task date:", error)
       return "Invalid date"
@@ -494,9 +497,9 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
   }
 
   const getTaskStatusLabel = (task, teamId) => {
-    const submission = submissions.find((item) => item.taskId === task.id && item.teamId === teamId)
+    const submission = submissions.find((item) => sameId(item.taskId, task.id) && sameId(item.teamId, teamId))
     return StatusHelpers.getStatusText(
-      submission?.statusId || task.statusId,
+      getEffectiveTaskStatusId(task, submission),
       task.deadline,
       !submission,
       submission?.isLate ?? task.isLate ?? null,
@@ -507,7 +510,7 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
   const handleOpenTaskDetails = (task) => {
     if (!selectedTeam) return
 
-    const submission = submissions.find((item) => item.taskId === task.id && item.teamId === selectedTeam.id)
+    const submission = submissions.find((item) => sameId(item.taskId, task.id) && sameId(item.teamId, selectedTeam.id))
 
     setSelectedTaskDetails({
       id: task.id,
@@ -659,7 +662,26 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
         </div>
 
         <div className="teams-progress-grid">
-          {filteredTeams.map((team) => (
+          {filteredTeams.map((team) => {
+            // Calculate task progress for this team
+            const teamTasks = filterTasksForTeam(tasks, team);
+            const total = teamTasks.length;
+            const completed = teamTasks.filter((t) => {
+              const s = submissions.find((sub) => sameId(sub.taskId, t.id) && sameId(sub.teamId, team.id));
+              if (!s) return false;
+              const st = StatusHelpers.getStatusText(s.statusId, t.deadline, false, t.isLate, s.createdAt);
+              return st === 'Completed' || st === 'Completed Late' || st === 'Completed Very Late';
+            }).length;
+            const submitted = teamTasks.filter((t) => {
+              const s = submissions.find((sub) => sameId(sub.taskId, t.id) && sameId(sub.teamId, team.id));
+              if (!s) return false;
+              const st = StatusHelpers.getStatusText(s.statusId, t.deadline, false, t.isLate, s.createdAt);
+              return st === 'Submitted On Time' || st === 'Submitted Late' || st === 'Submitted Very Late';
+            }).length;
+            const done = completed + submitted;
+            const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+            const progressColor = pct === 100 ? '#10b981' : pct >= 60 ? '#3b82f6' : pct >= 30 ? '#f59e0b' : '#e53e3e';
+            return (
             <div key={team.id} className="teams-progress-card" onClick={() => selectTeam(team)}>
               <div className="teams-progress-card-header">
                 <Building size={24} />
@@ -673,6 +695,26 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
                   <strong>Grade:</strong> {team.gradeName}
                 </p>
               </div>
+
+              {/* Progress bar */}
+              <div style={{ marginBottom: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 5 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: '#64748b' }}>Progress</span>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: progressColor }}>{pct}%</span>
+                </div>
+                <div style={{ height: 6, background: '#f1f5f9', borderRadius: 999, overflow: 'hidden' }}>
+                  <div style={{
+                    height: '100%', borderRadius: 999,
+                    background: progressColor,
+                    width: `${pct}%`,
+                    transition: 'width 0.4s ease',
+                  }} />
+                </div>
+                <div style={{ marginTop: 5, fontSize: 11, color: '#94a3b8' }}>
+                  {done} of {total} tasks done
+                </div>
+              </div>
+
               <div className="teams-progress-card-actions">
                 <button className="teams-progress-view-grid-btn">
                   <Grid size={16} />
@@ -680,7 +722,8 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {filteredTeams.length === 0 && (
@@ -744,12 +787,7 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
       console.log(`TeamsProgress - Student: Showing all ${teamTasks.length} tasks assigned to student`)
     } else {
       // For admins/engineers/reviewers, filter tasks for the selected team
-      const teamInfo = {
-        gradeId: selectedTeam.gradeId,
-        classId: selectedTeam.classId,
-        teamId: selectedTeam.id
-      }
-      teamTasks = filterTasksForTeam(tasks, teamInfo)
+      teamTasks = filterTasksForTeam(tasks, selectedTeam)
       console.log(`TeamsProgress - Admin/Engineer: Showing ${teamTasks.length} tasks filtered for selected team`)
     }
     
@@ -873,11 +911,11 @@ const TeamsProgress = ({ setCurrentPage, currentUserId = null, user = null }) =>
                       <div className="task-name">{task.name}</div>
                       <div className="task-assignment-type">{getTaskAssignmentType(task)}</div>
                       <div className="task-deadline">
-                        {task.deadline ? format(parseISO(task.deadline), "MMM dd, yyyy") : "No deadline"}
+                        {task.deadline ? formatCairoDateOnly(task.deadline) : "No deadline"}
                         {(() => {
                           const timeRemaining = getTimeRemaining(task.deadline)
                           const isLate = task.isLate || timeRemaining === null
-                          if (isLate && !submissions.find(s => s.taskId === task.id && s.teamId === selectedTeam.id)) {
+                          if (isLate && !submissions.find(s => sameId(s.taskId, task.id) && sameId(s.teamId, selectedTeam.id))) {
                             return <div className="deadline-warning">⚠️ Deadline Passed</div>
                           } else if (timeRemaining) {
                             return <div className="time-remaining">{timeRemaining}</div>
